@@ -1,0 +1,48 @@
+/* sign in / sign up */
+body.auth { min-height: 100dvh; }
+.auth__grid { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+.auth__form { display: flex; flex-direction: column; padding: clamp(1.5rem, 4vw, 3rem) clamp(1.5rem, 6vw, 5.5rem); }
+.auth__form .kbar__brand { align-self: flex-start; }
+.auth__inner { width: min(420px, 100%); margin: auto 0; padding: 3rem 0; display: grid; gap: 1.4rem; }
+.auth__inner h1 { margin: 0; font-family: var(--sc-font-display); font-weight: 700; font-size: clamp(2rem, 1.6rem + 1.4vw, 2.7rem); letter-spacing: -0.035em; line-height: 1.04; }
+.auth__inner > p { margin: -0.6rem 0 0; color: var(--sc-ink-soft); }
+.auth__inner form { display: grid; gap: 1rem; }
+.sso { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.sso .btn { height: 46px; }
+.sso svg { width: 18px; height: 18px; }
+.or { display: flex; align-items: center; gap: 0.8rem; color: var(--k-faint); font-size: 0.82rem; }
+.or::before, .or::after { content: ""; height: 1px; flex: 1; background: var(--k-line); }
+.lbl-row { display: flex; justify-content: space-between; align-items: baseline; }
+.lbl-row a { font-size: 0.84rem; color: var(--sc-accent); text-decoration: none; }
+.lbl-row a:hover { text-decoration: underline; }
+.check { display: flex; gap: 0.6rem; align-items: flex-start; font-size: 0.9rem; color: var(--sc-ink-soft); cursor: pointer; }
+.check input { width: 18px; height: 18px; margin: 0.1rem 0 0; flex: none; }
+.check a { color: var(--sc-ink); }
+.auth__inner .btn--accent { height: 50px; font-size: 1rem; }
+.auth__alt { font-size: 0.92rem; color: var(--sc-ink-soft); }
+.auth__alt a { color: var(--sc-accent); font-weight: 600; text-decoration: none; }
+.auth__foot { font-size: 0.78rem; color: var(--k-faint); display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; }
+.auth__foot a { color: inherit; }
+.formerr { display: none; padding: 0.75rem 0.9rem; border-radius: 10px; font-size: 0.88rem; background: rgba(239,79,95,0.1); border: 1px solid rgba(239,79,95,0.35); color: #ff9aa4; }
+.formerr[data-on] { display: block; }
+.rules { list-style: none; margin: 0.2rem 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem 1rem; font-size: 0.8rem; color: var(--k-faint); }
+.rules li::before { content: "\25CB"; margin-right: 0.45rem; }
+.rules li[data-ok]::before { content: "\2713"; color: var(--k-up); }
+.rules li[data-ok] { color: var(--sc-ink-soft); }
+.btn[data-busy] { pointer-events: none; opacity: 0.8; }
+.btn[data-busy]::after { content: ""; width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin 700ms linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.auth__show { position: relative; overflow: hidden; background: #0b0e13; border-left: 1px solid var(--k-line); display: flex; flex-direction: column; justify-content: space-between; padding: clamp(1.5rem, 4vw, 3rem); }
+.auth__chart { position: absolute; inset: 18% 0 0 0; opacity: 0.95; }
+.auth__show::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, #0b0e13 8%, transparent 38%, transparent 70%, #0b0e13 100%); }
+.auth__quote, .auth__ticker { position: relative; z-index: 2; }
+.auth__quote { max-width: 30rem; }
+.auth__quote p { margin: 0 0 0.8rem; font-family: var(--sc-font-display); font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2.1rem); line-height: 1.15; letter-spacing: -0.025em; font-weight: 600; }
+.auth__quote span { color: var(--sc-ink-soft); font-size: 0.9rem; }
+.auth__ticker { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.auth__ticker div { padding: 0.7rem 0.9rem; border-radius: 12px; background: rgba(17,22,30,0.85); border: 1px solid var(--k-line); backdrop-filter: blur(8px); min-width: 140px; }
+.auth__ticker b { display: block; font-size: 0.82rem; color: var(--sc-ink-soft); font-weight: 500; }
+.auth__ticker span { font-weight: 700; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.auth__ticker em { font-style: normal; font-size: 0.82rem; margin-left: 0.4rem; }
+@media (max-width: 900px) { .auth__grid { grid-template-columns: 1fr; } .auth__show { display: none; } }

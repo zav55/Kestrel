@@ -1,0 +1,703 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chart · Kestrel</title>
+<meta name="description" content="Kestrel charting terminal: candles, indicators, drawing tools, watchlists, alerts and paper trading.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%23ff8a3d'/><path d='M7.5 22.5 13 15l4 4.2 7.5-10' fill='none' stroke='%231b0e05' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<link rel="stylesheet" href="assets/scrollcraft.css">
+<link rel="stylesheet" href="assets/css/site.css">
+<style>
+  html, body { height: 100%; }
+  body { overflow: hidden; font-size: 14px; }
+  .app {
+    height: 100dvh; display: grid;
+    grid-template-columns: 50px minmax(0, 1fr) var(--rp, 330px);
+    grid-template-rows: 50px minmax(0, 1fr) var(--bp, 230px);
+    grid-template-areas: "top top top" "tools chart side" "tools bottom side";
+    background: #07090c; gap: 1px;
+  }
+  .app[data-side="off"] { --rp: 0px; }
+  .app[data-side="off"] .side { display: none; }
+  .app[data-bottom="off"] { --bp: 38px; }
+  .top, .tools, .chartwrap, .side, .bottom { background: #0c0f14; min-width: 0; min-height: 0; }
+
+  /* top toolbar */
+  .top { grid-area: top; display: flex; align-items: center; gap: 0.35rem; padding: 0 0.5rem; overflow-x: auto; scrollbar-width: none; }
+  .top::-webkit-scrollbar { display: none; }
+  .top .brand { display: grid; place-items: center; width: 36px; height: 36px; margin-right: 0.2rem; flex: none; }
+  .top .brand svg { width: 26px; height: 26px; }
+  .sep { width: 1px; height: 24px; background: var(--k-line); margin: 0 0.3rem; flex: none; }
+  .symbtn { display: inline-flex; align-items: center; gap: 0.55rem; height: 36px; padding: 0 0.7rem; border-radius: 8px; background: transparent; border: 0; cursor: pointer; font-weight: 700; font-size: 0.95rem; flex: none; }
+  .symbtn:hover { background: rgba(152,163,182,0.1); }
+  .symbtn svg { width: 15px; height: 15px; color: var(--sc-ink-soft); }
+  .tb { display: inline-flex; align-items: center; gap: 0.4rem; height: 34px; padding: 0 0.6rem; border-radius: 8px; border: 0; background: transparent; color: var(--sc-ink-soft); font-weight: 600; font-size: 0.86rem; cursor: pointer; white-space: nowrap; flex: none; }
+  .tb:hover { background: rgba(152,163,182,0.1); color: var(--sc-ink); }
+  .tb[aria-pressed="true"] { color: var(--sc-accent); }
+  .tb svg { width: 18px; height: 18px; }
+  .tfs { display: flex; gap: 1px; flex: none; }
+  .tfs .tb { padding: 0 0.5rem; }
+  .top .spacer { flex: 1; }
+  .dd { position: relative; flex: none; }
+  .dd__pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 50; min-width: 200px; padding: 0.35rem; border-radius: 12px; background: var(--k-raised); border: 1px solid var(--k-line-strong); box-shadow: var(--sc-e3); display: none; }
+  .dd__pop[data-open] { display: block; animation: pop 160ms var(--sc-ease-out); }
+  .dd__pop button { display: flex; align-items: center; gap: 0.7rem; width: 100%; height: 36px; padding: 0 0.7rem; border: 0; border-radius: 8px; background: none; cursor: pointer; font-size: 0.88rem; text-align: left; }
+  .dd__pop button:hover { background: rgba(152,163,182,0.1); }
+  .dd__pop button[aria-checked="true"] { color: var(--sc-accent); }
+  .dd__pop svg { width: 18px; height: 18px; }
+
+  /* left tools */
+  .tools { grid-area: tools; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0.5rem 0; overflow-y: auto; scrollbar-width: none; }
+  .tools .sep { width: 24px; height: 1px; margin: 0.35rem 0; }
+  .tools .icon-btn { width: 36px; height: 36px; position: relative; }
+  .tools .icon-btn svg { width: 20px; height: 20px; }
+  [data-tip] { position: relative; }
+  .tools [data-tip]:hover::after { content: attr(data-tip); position: absolute; left: calc(100% + 8px); top: 50%; translate: 0 -50%; padding: 0.3rem 0.55rem; border-radius: 6px; background: #232a36; color: var(--sc-ink); font-size: 0.78rem; white-space: nowrap; z-index: 60; pointer-events: none; }
+
+  /* chart */
+  .chartwrap { grid-area: chart; position: relative; }
+  #chart { position: absolute; inset: 0; }
+  .legend { position: absolute; top: 8px; left: 10px; z-index: 5; pointer-events: none; display: grid; gap: 4px; font-size: 0.82rem; }
+  .legend__main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.8rem; }
+  .legend__title { font-weight: 600; font-size: 0.95rem; color: var(--sc-ink); }
+  .legend__title span { color: var(--sc-ink-soft); font-weight: 500; }
+  .legend__ohlc { display: flex; gap: 0.7rem; }
+  .legend__ohlc i { font-style: normal; color: var(--k-faint); margin-right: 2px; }
+  .legend__row { display: inline-flex; align-items: center; gap: 0.45rem; pointer-events: auto; padding: 1px 6px 1px 0; border-radius: 6px; width: max-content; }
+  .legend__row .x { opacity: 0; border: 0; background: none; color: var(--sc-ink-soft); cursor: pointer; padding: 0 4px; font-size: 0.9rem; }
+  .legend__row:hover { background: rgba(12,15,20,0.85); }
+  .legend__row:hover .x { opacity: 1; }
+  .legend__sw { width: 10px; height: 2px; border-radius: 2px; }
+  .zoomctl { position: absolute; left: 50%; bottom: 40px; translate: -50% 0; z-index: 5; display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: rgba(22,27,36,0.92); border: 1px solid var(--k-line); opacity: 0; transition: opacity 180ms; }
+  .chartwrap:hover .zoomctl { opacity: 1; }
+  .zoomctl .icon-btn { width: 30px; height: 30px; }
+  .simbadge { position: absolute; right: 78px; top: 10px; z-index: 5; }
+
+  /* right panel */
+  .side { grid-area: side; display: flex; flex-direction: column; overflow: hidden; }
+  .side__head { display: flex; align-items: center; gap: 0.4rem; padding: 0.6rem 0.6rem 0.6rem 0.9rem; border-bottom: 1px solid var(--k-line); }
+  .side__head h2 { margin: 0; font-size: 0.92rem; font-weight: 600; flex: 1; }
+  .wl { flex: 1 1 auto; overflow-y: auto; min-height: 120px; }
+  .wl__cols, .wl__row { display: grid; grid-template-columns: 1fr 86px 70px; gap: 0.5rem; padding: 0 0.9rem; align-items: center; }
+  .wl__cols { height: 30px; font-size: 0.74rem; color: var(--k-faint); border-bottom: 1px solid var(--k-line); }
+  .wl__cols span, .wl__row span { text-align: right; }
+  .wl__cols span:first-child, .wl__row span:first-child { text-align: left; }
+  .wl__row { height: 38px; cursor: pointer; font-size: 0.86rem; position: relative; border-left: 2px solid transparent; }
+  .wl__row:hover { background: rgba(152,163,182,0.05); }
+  .wl__row[aria-current="true"] { background: rgba(255,138,61,0.07); border-left-color: var(--sc-accent); }
+  .wl__row b { font-weight: 600; display: inline-flex; align-items: center; gap: 0.5rem; }
+  .wl__row .sym__logo { width: 20px; height: 20px; font-size: 0.5rem; }
+  .wl__row .rm { position: absolute; right: 4px; top: 50%; translate: 0 -50%; opacity: 0; width: 22px; height: 22px; border-radius: 5px; border: 0; background: #232a36; color: var(--sc-ink-soft); cursor: pointer; }
+  .wl__row:hover .rm { opacity: 1; }
+  .wl__group { padding: 0.65rem 0.9rem 0.3rem; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--k-faint); }
+
+  .detail { flex: none; border-top: 1px solid var(--k-line); padding: 0.9rem; display: grid; gap: 0.75rem; max-height: 58%; overflow-y: auto; }
+  .detail__name { display: flex; gap: 0.6rem; align-items: center; }
+  .detail__name div { display: grid; line-height: 1.3; }
+  .detail__name strong { font-size: 0.95rem; }
+  .detail__name span { font-size: 0.78rem; color: var(--k-faint); }
+  .detail__px { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
+  .detail__px .big { font-family: var(--sc-font-display); font-size: 1.85rem; font-weight: 700; letter-spacing: -0.03em; }
+  .range { display: grid; gap: 0.3rem; font-size: 0.75rem; color: var(--k-faint); }
+  .range__bar { position: relative; height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--k-down), #6b7588 50%, var(--k-up)); }
+  .range__dot { position: absolute; top: 50%; width: 10px; height: 10px; border-radius: 50%; background: var(--sc-ink); border: 2px solid #0c0f14; translate: -50% -50%; transition: left 300ms var(--sc-ease-out); }
+  .range__ends { display: flex; justify-content: space-between; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0.45rem 1rem; font-size: 0.8rem; }
+  .stats div { display: flex; justify-content: space-between; gap: 0.5rem; }
+  .stats dt { color: var(--k-faint); }
+  .stats dd { margin: 0; font-weight: 500; }
+  .trade { display: grid; gap: 0.5rem; padding: 0.75rem; border-radius: 12px; background: #10141b; border: 1px solid var(--k-line); }
+  .trade__row { display: flex; gap: 0.5rem; align-items: center; }
+  .trade__row label { font-size: 0.78rem; color: var(--sc-ink-soft); }
+  .trade .input { height: 36px; font-size: 0.88rem; }
+  .trade .btn { flex: 1; height: 40px; flex-direction: column; gap: 0; line-height: 1.1; }
+  .trade .btn small { font-weight: 500; font-size: 0.72rem; opacity: 0.85; }
+
+  /* bottom panel */
+  .bottom { grid-area: bottom; display: flex; flex-direction: column; overflow: hidden; }
+  .tabs { display: flex; align-items: center; gap: 0.15rem; height: 38px; flex: none; padding: 0 0.5rem; border-bottom: 1px solid var(--k-line); }
+  .tabs [role="tab"] { height: 30px; padding: 0 0.75rem; border: 0; border-radius: 7px; background: none; color: var(--sc-ink-soft); font-weight: 600; font-size: 0.84rem; cursor: pointer; }
+  .tabs [role="tab"]:hover { color: var(--sc-ink); background: rgba(152,163,182,0.08); }
+  .tabs [role="tab"][aria-selected="true"] { color: var(--sc-ink); background: rgba(152,163,182,0.12); }
+  .tabs .acct { margin-left: auto; display: flex; gap: 1.1rem; font-size: 0.8rem; padding-right: 0.4rem; white-space: nowrap; }
+  .tabs .acct span { color: var(--k-faint); margin-right: 0.35rem; }
+  .tabpanel { flex: 1; overflow: auto; }
+  .tabpanel[hidden] { display: none; }
+  .bottom .tbl { font-size: 0.84rem; }
+  .bottom .tbl th { background: #0c0f14; padding: 0.5rem 0.9rem; cursor: default; }
+  .bottom .tbl td { padding: 0.5rem 0.9rem; }
+  .bottom .tbl tbody tr { cursor: default; }
+  .empty { padding: 1.4rem; color: var(--k-faint); font-size: 0.88rem; }
+  .notes { width: 100%; height: 100%; resize: none; border: 0; background: transparent; padding: 0.9rem 1rem; color: var(--sc-ink); line-height: 1.6; font-size: 0.9rem; }
+  .notes:focus { outline: none; }
+
+  /* indicator modal */
+  .ind { display: grid; grid-template-columns: 1fr auto; gap: 0.2rem 1rem; align-items: center; padding: 0.65rem 0.8rem; border-radius: 10px; cursor: pointer; }
+  .ind:hover { background: rgba(152,163,182,0.08); }
+  .ind b { font-weight: 600; }
+  .ind span { grid-column: 1; font-size: 0.8rem; color: var(--k-faint); }
+  .ind .sw { grid-row: 1 / span 2; grid-column: 2; width: 38px; height: 22px; border-radius: 99px; background: #232a36; position: relative; transition: background-color 160ms; }
+  .ind .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--sc-ink-soft); transition: transform 160ms var(--sc-ease-out), background-color 160ms; }
+  .ind[aria-checked="true"] .sw { background: rgba(255,138,61,0.35); }
+  .ind[aria-checked="true"] .sw::after { transform: translateX(16px); background: var(--sc-accent); }
+  .ind-group { padding: 0.8rem 0.8rem 0.3rem; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--k-faint); }
+  .alertform { padding: 1rem 1.1rem 1.2rem; display: grid; gap: 1rem; }
+  .alertform .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
+
+  @media (max-width: 1000px) {
+    .app { --rp: 0px; }
+    .side { display: none; }
+    .app[data-side="on"] .side { display: flex; position: fixed; right: 0; top: 50px; bottom: 0; width: min(340px, 92vw); z-index: 40; box-shadow: -20px 0 60px rgba(0,0,0,0.5); }
+  }
+  @media (max-width: 640px) {
+    .app { grid-template-columns: 0 minmax(0, 1fr) 0; --bp: 38px; }
+    .tools { display: none; }
+    .tabs .acct { display: none; }
+    .hide-sm { display: none !important; }
+  }
+</style>
+</head>
+<body data-page="chart">
+
+<div class="app" id="app" data-bottom="on">
+  <!-- TOP TOOLBAR -->
+  <div class="top" role="toolbar" aria-label="Chart toolbar">
+    <a class="brand" href="index.html" aria-label="Kestrel home"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#ff8a3d"/><path d="M7.5 22.5 13 15l4 4.2 7.5-10" fill="none" stroke="#1b0e05" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24.5" cy="9.2" r="2.2" fill="#1b0e05"/></svg></a>
+    <button class="symbtn" id="symBtn" type="button" aria-label="Change symbol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span id="symName">AAPL</span></button>
+    <span class="sep"></span>
+    <div class="tfs" id="tfs" role="group" aria-label="Timeframe"></div>
+    <span class="sep"></span>
+    <div class="dd">
+      <button class="tb" id="typeBtn" type="button" aria-haspopup="true" aria-label="Chart type"></button>
+      <div class="dd__pop" id="typePop" role="menu"></div>
+    </div>
+    <button class="tb" id="indBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17c3-6 5-9 7-9s3 5 5 5 3-3 6-6"/><path d="M3 21h18"/></svg><span class="hide-sm">Indicators</span></button>
+    <button class="tb" id="alertBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span class="hide-sm">Alert</span></button>
+    <span class="spacer"></span>
+    <span class="demo-note hide-sm" style="margin-right:0.6rem">Simulated feed</span>
+    <button class="tb" id="snapBtn" type="button" aria-label="Download snapshot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+    <button class="tb" id="fsBtn" type="button" aria-label="Fullscreen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button class="tb" id="sideBtn" type="button" aria-label="Toggle watchlist" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg></button>
+    <span class="sep"></span>
+    <div id="acctSlot" style="display:flex;align-items:center;gap:0.4rem;flex:none"></div>
+  </div>
+
+  <!-- LEFT DRAWING TOOLS -->
+  <div class="tools" id="tools" role="toolbar" aria-label="Drawing tools" aria-orientation="vertical"></div>
+
+  <!-- CHART -->
+  <div class="chartwrap">
+    <div id="chart" aria-label="Price chart" role="img"></div>
+    <div class="legend" id="legend"></div>
+    <div class="zoomctl">
+      <button class="icon-btn" type="button" data-z="out" aria-label="Zoom out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
+      <button class="icon-btn" type="button" data-z="in" aria-label="Zoom in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button class="icon-btn" type="button" data-z="reset" aria-label="Reset view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <aside class="side" aria-label="Watchlist and symbol details">
+    <div class="side__head">
+      <h2>Watchlist</h2>
+      <button class="icon-btn" type="button" id="wlAdd" aria-label="Add symbol to watchlist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+    </div>
+    <div class="wl" id="wl"><div class="wl__cols"><span>Symbol</span><span>Last</span><span>Chg%</span></div><div id="wlRows"></div></div>
+    <div class="detail" id="detail"></div>
+  </aside>
+
+  <!-- BOTTOM PANEL -->
+  <section class="bottom" aria-label="Trading panel">
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" aria-controls="tp-pos" id="t-pos">Positions</button>
+      <button role="tab" aria-selected="false" aria-controls="tp-ord" id="t-ord">History</button>
+      <button role="tab" aria-selected="false" aria-controls="tp-al" id="t-al">Alerts</button>
+      <button role="tab" aria-selected="false" aria-controls="tp-notes" id="t-notes">Notes</button>
+      <div class="acct num"><div><span>Equity</span><b id="aEq"></b></div><div><span>Cash</span><b id="aCash"></b></div><div><span>Open P&amp;L</span><b id="aPnl"></b></div></div>
+      <button class="icon-btn" type="button" id="bottomToggle" aria-label="Collapse panel" style="margin-left:0.3rem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></button>
+    </div>
+    <div class="tabpanel" role="tabpanel" id="tp-pos" aria-labelledby="t-pos"></div>
+    <div class="tabpanel" role="tabpanel" id="tp-ord" aria-labelledby="t-ord" hidden></div>
+    <div class="tabpanel" role="tabpanel" id="tp-al" aria-labelledby="t-al" hidden></div>
+    <div class="tabpanel" role="tabpanel" id="tp-notes" aria-labelledby="t-notes" hidden><textarea class="notes" id="notes" placeholder="Notes for this symbol. Saved on this device as you type." aria-label="Symbol notes"></textarea></div>
+  </section>
+</div>
+
+<!-- Indicators modal -->
+<div class="kmodal" id="indModal" role="dialog" aria-modal="true" aria-labelledby="indTitle">
+  <div class="kmodal__box" style="max-width:520px">
+    <div class="kmodal__head"><h3 id="indTitle">Indicators</h3><button class="icon-btn" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="kmodal__body" id="indList"></div>
+  </div>
+</div>
+
+<!-- Alert modal -->
+<div class="kmodal" id="alertModal" role="dialog" aria-modal="true" aria-labelledby="alTitle">
+  <div class="kmodal__box" style="max-width:460px">
+    <div class="kmodal__head"><h3 id="alTitle">Create alert</h3><button class="icon-btn" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <form class="alertform" id="alertForm">
+      <div class="row">
+        <div class="field"><label for="alCond">Condition</label><select class="input" id="alCond"><option value="above">Crosses above</option><option value="below">Crosses below</option></select></div>
+        <div class="field"><label for="alPrice">Price</label><input class="input num" id="alPrice" type="number" step="any" required></div>
+      </div>
+      <div class="field"><label for="alMsg">Message</label><input class="input" id="alMsg" type="text" placeholder="Optional note shown when it fires"></div>
+      <button class="btn btn--accent" type="submit">Create alert</button>
+    </form>
+  </div>
+</div>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/chart.js"></script>
+<script src="assets/js/site.js"></script>
+<script>
+(function () {
+  'use strict';
+  var D = KData, K = Kestrel;
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var store = {
+    get: function (k, d) { try { var v = JSON.parse(localStorage.getItem('kestrel.' + k)); return v == null ? d : v; } catch (e) { return d; } },
+    set: function (k, v) { localStorage.setItem('kestrel.' + k, JSON.stringify(v)); }
+  };
+
+  var qs = new URLSearchParams(location.search);
+  var state = {
+    sym: (qs.get('s') && D.BY[qs.get('s')]) ? qs.get('s') : store.get('sym', 'AAPL'),
+    tf: D.TF[qs.get('tf')] ? qs.get('tf') : store.get('tf', '1D'),
+    type: store.get('type', 'candles'),
+    ind: store.get('ind', ['ema21', 'sma50', 'vol']),
+    wl: store.get('wl', ['SPX', 'NDX', 'AAPL', 'NVDA', 'MSFT', 'TSLA', 'BTCUSD', 'ETHUSD', 'EURUSD', 'GOLD', 'CL1!']),
+    acct: store.get('acct', { cash: 100000, pos: [], hist: [] }),
+    alerts: store.get('alerts', [])
+  };
+
+  /* -------------------------------------------------- icons & catalogs */
+  var I = function (d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; };
+  var TYPES = [
+    ['candles', 'Candles', I('<path d="M8 3v3M8 17v4M16 4v4M16 15v5"/><rect x="5.5" y="6" width="5" height="11" rx="1" fill="currentColor"/><rect x="13.5" y="8" width="5" height="7" rx="1"/>')],
+    ['hollow', 'Hollow candles', I('<path d="M8 3v3M8 17v4M16 4v4M16 15v5"/><rect x="5.5" y="6" width="5" height="11" rx="1"/><rect x="13.5" y="8" width="5" height="7" rx="1"/>')],
+    ['bars', 'Bars', I('<path d="M8 4v16M5 8h3M8 15h3M16 3v15M13 6h3M16 13h3"/>')],
+    ['heikin', 'Heikin Ashi', I('<path d="M8 3v18M16 3v18"/><rect x="5.5" y="7" width="5" height="9" rx="1" fill="currentColor"/><rect x="13.5" y="5" width="5" height="9" rx="1" fill="currentColor"/>')],
+    ['line', 'Line', I('<path d="m3 17 5-6 4 4 9-10"/>')],
+    ['area', 'Area', I('<path d="m3 17 5-6 4 4 9-10v16H3z" fill="currentColor" fill-opacity=".25"/><path d="m3 17 5-6 4 4 9-10"/>')]
+  ];
+  var TOOLS = [
+    ['cursor', 'Cursor (Esc)', I('<path d="m5 3 14 7-6 2-2 6z"/>')],
+    ['trend', 'Trend line (Alt+T)', I('<path d="M4 20 20 4"/><circle cx="4" cy="20" r="2"/><circle cx="20" cy="4" r="2"/>')],
+    ['ray', 'Ray', I('<path d="M4 18 22 6"/><circle cx="4" cy="18" r="2"/><circle cx="11" cy="13.3" r="2"/>')],
+    ['hline', 'Horizontal line (Alt+H)', I('<path d="M2 12h20"/><circle cx="12" cy="12" r="2"/>')],
+    ['vline', 'Vertical line (Alt+V)', I('<path d="M12 2v20"/><circle cx="12" cy="12" r="2"/>')],
+    ['rect', 'Rectangle (Alt+R)', I('<rect x="4" y="6" width="16" height="12" rx="1"/>')],
+    ['fib', 'Fib retracement (Alt+F)', I('<path d="M3 5h18M3 10h18M3 14h18M3 19h18" stroke-dasharray="0"/><path d="M5 19 19 5" stroke-dasharray="2 2"/>')],
+    ['measure', 'Measure (Alt+M)', I('<path d="M4 20 20 4M7 17l2 2M10 14l2 2M13 11l2 2M16 8l2 2"/>')]
+  ];
+  var INDS = [
+    { id: 'vol', g: 'Volume', name: 'Volume', desc: 'Bar volume, coloured by candle direction' },
+    { id: 'sma20', g: 'Moving averages', name: 'SMA 20', desc: 'Simple moving average, 20 periods', ov: { type: 'sma', n: 20, color: '#5aa9ff' } },
+    { id: 'sma50', g: 'Moving averages', name: 'SMA 50', desc: 'Simple moving average, 50 periods', ov: { type: 'sma', n: 50, color: '#c38bff' } },
+    { id: 'sma200', g: 'Moving averages', name: 'SMA 200', desc: 'Simple moving average, 200 periods', ov: { type: 'sma', n: 200, color: '#ff7aa8' } },
+    { id: 'ema21', g: 'Moving averages', name: 'EMA 21', desc: 'Exponential moving average, 21 periods', ov: { type: 'ema', n: 21, color: '#ffb547' } },
+    { id: 'bb', g: 'Volatility', name: 'Bollinger Bands', desc: '20 periods, 2 standard deviations', ov: { type: 'bb', n: 20, k: 2, color: '#4fd1c5' } },
+    { id: 'vwap', g: 'Volume', name: 'VWAP', desc: 'Volume weighted average price across the series', ov: { type: 'vwap', color: '#e6e9ef' } },
+    { id: 'rsi', g: 'Oscillators', name: 'RSI', desc: 'Relative strength index, 14 periods', pane: { type: 'rsi', n: 14 } },
+    { id: 'macd', g: 'Oscillators', name: 'MACD', desc: '12, 26, 9 with histogram', pane: { type: 'macd' } },
+    { id: 'stoch', g: 'Oscillators', name: 'Stochastic', desc: '%K 14, smoothing 3, %D 3', pane: { type: 'stoch' } }
+  ];
+
+  /* ------------------------------------------------------------ chart */
+  var chart = new KChart($('#chart'), {
+    onCrosshair: function (c) { renderLegend(c && c.raw); },
+    onDrawingsChange: function (d) { store.set('draw.' + state.sym, d); },
+    onToolDone: function () { setTool('cursor'); }
+  });
+
+  function applyInd() {
+    var ov = [], panes = [];
+    INDS.forEach(function (d) { if (state.ind.indexOf(d.id) < 0) return; if (d.ov) ov.push(d.ov); if (d.pane) panes.push(d.pane); });
+    chart.showVolume = state.ind.indexOf('vol') >= 0;
+    chart.setOverlays(ov); chart.setPanes(panes);
+    store.set('ind', state.ind);
+    renderLegend();
+  }
+
+  function load() {
+    var q = D.quote(state.sym);
+    var bars = D.series(state.sym, state.tf, 700, q.last);
+    var last = bars[bars.length - 1];
+    if (state.tf === '1D') { last.o = q.open; last.h = Math.max(q.high, q.open, q.last); last.l = Math.min(q.low, q.open, q.last); }
+    chart.setData(bars, { decimals: D.decimals(D.BY[state.sym].p) });
+    chart.setDrawings(store.get('draw.' + state.sym, []));
+    syncLines();
+    $('#symName').textContent = state.sym;
+    document.title = state.sym + ' ' + D.fmt(q.last, state.sym) + ' · Kestrel';
+    store.set('sym', state.sym); store.set('tf', state.tf);
+    history.replaceState(null, '', '?s=' + encodeURIComponent(state.sym) + '&tf=' + state.tf);
+    $('#notes').value = store.get('note.' + state.sym, '');
+    renderTF(); renderLegend(); renderWL(); renderDetail();
+  }
+
+  function setSym(s) { if (!D.BY[s]) return; state.sym = s; load(); }
+
+  /* ----------------------------------------------------------- legend */
+  function renderLegend(bar) {
+    var d = chart.data; if (!d.length) return;
+    var b = bar || d[d.length - 1];
+    var i = d.indexOf(b), prev = d[i - 1] || b;
+    var ch = b.c - prev.c, chp = ch / prev.c * 100, cls = ch >= 0 ? 'up' : 'down';
+    var f = function (v) { return D.fmt(v, state.sym); };
+    var meta = D.BY[state.sym];
+    var h = '<div class="legend__main"><span class="legend__title">' + meta.s + ' <span>· ' + state.tf + ' · ' + meta.x + '</span></span>' +
+      '<span class="legend__ohlc num ' + cls + '"><span><i>O</i>' + f(b.o) + '</span><span><i>H</i>' + f(b.h) + '</span><span><i>L</i>' + f(b.l) + '</span><span><i>C</i>' + f(b.c) + '</span><span>' + D.fmtCh(ch, state.sym) + ' (' + D.fmtPct(chp) + ')</span></span>' +
+      (chart.showVolume ? '<span class="num faint">Vol ' + D.fmtVol(b.v) + '</span>' : '') + '</div>';
+    INDS.forEach(function (ind) {
+      if (state.ind.indexOf(ind.id) < 0 || !ind.ov) return;
+      var o = chart.ov && chart.ov.find(function (x) { return x.o === ind.ov; });
+      var v = o && o.lines[0][i >= 0 ? i : d.length - 1];
+      h += '<div class="legend__row"><span class="legend__sw" style="background:' + ind.ov.color + '"></span><span class="soft">' + ind.name + '</span><span class="num" style="color:' + ind.ov.color + '">' + (v != null ? f(v) : '') + '</span><button class="x" type="button" data-rm="' + ind.id + '" aria-label="Remove ' + ind.name + '">&times;</button></div>';
+    });
+    $('#legend').innerHTML = h;
+  }
+  $('#legend').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-rm]'); if (!b) return;
+    state.ind = state.ind.filter(function (x) { return x !== b.getAttribute('data-rm'); }); applyInd();
+  });
+
+  /* ---------------------------------------------------- toolbar wiring */
+  function renderTF() {
+    $('#tfs').innerHTML = Object.keys(D.TF).map(function (t) { return '<button class="tb" type="button" data-tf="' + t + '" aria-pressed="' + (t === state.tf) + '">' + t + '</button>'; }).join('');
+  }
+  $('#tfs').addEventListener('click', function (e) { var b = e.target.closest('[data-tf]'); if (b) { state.tf = b.getAttribute('data-tf'); load(); } });
+
+  function renderType() {
+    var t = TYPES.find(function (x) { return x[0] === state.type; });
+    $('#typeBtn').innerHTML = t[2];
+    $('#typeBtn').setAttribute('title', t[1]);
+    $('#typePop').innerHTML = TYPES.map(function (x) { return '<button type="button" role="menuitemradio" aria-checked="' + (x[0] === state.type) + '" data-type="' + x[0] + '">' + x[2] + x[1] + '</button>'; }).join('');
+  }
+  $('#typeBtn').addEventListener('click', function (e) { e.stopPropagation(); $('#typePop').toggleAttribute('data-open'); });
+  $('#typePop').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-type]'); if (!b) return;
+    state.type = b.getAttribute('data-type'); store.set('type', state.type);
+    chart.setType(state.type); renderType(); $('#typePop').removeAttribute('data-open');
+  });
+  document.addEventListener('click', function () { $('#typePop').removeAttribute('data-open'); });
+
+  function setTool(t) {
+    chart.setTool(t);
+    document.querySelectorAll('[data-tool]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-tool') === t)); });
+  }
+  $('#tools').innerHTML = TOOLS.map(function (t) { return '<button class="icon-btn" type="button" data-tool="' + t[0] + '" data-tip="' + t[1] + '" aria-label="' + t[1] + '" aria-pressed="' + (t[0] === 'cursor') + '">' + t[2] + '</button>'; }).join('') +
+    '<span class="sep"></span>' +
+    '<button class="icon-btn" type="button" id="magnetBtn" data-tip="Magnet: snap to OHLC" aria-label="Magnet mode" aria-pressed="false">' + I('<path d="M6 3v8a6 6 0 0 0 12 0V3h-4v8a2 2 0 0 1-4 0V3z"/><path d="M6 7h4M14 7h4"/>') + '</button>' +
+    '<button class="icon-btn" type="button" id="clearBtn" data-tip="Remove all drawings" aria-label="Remove all drawings">' + I('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>') + '</button>';
+  $('#tools').addEventListener('click', function (e) { var b = e.target.closest('[data-tool]'); if (b) setTool(b.getAttribute('data-tool')); });
+  $('#magnetBtn').addEventListener('click', function () { chart.magnet = !chart.magnet; this.setAttribute('aria-pressed', String(chart.magnet)); K.toast('Magnet ' + (chart.magnet ? 'on' : 'off'), chart.magnet ? 'Drawings snap to open, high, low and close.' : ''); });
+  $('#clearBtn').addEventListener('click', function () { if (!chart.drawings.length) return; chart.clearDrawings(); K.toast('Drawings removed', 'All drawings on ' + state.sym + ' were cleared.'); });
+
+  document.querySelectorAll('[data-z]').forEach(function (b) {
+    b.addEventListener('click', function () { var z = b.getAttribute('data-z'); if (z === 'in') chart.zoom(1.25); else if (z === 'out') chart.zoom(0.8); else chart.reset(); });
+  });
+
+  $('#symBtn').addEventListener('click', function () { K.onPick(setSym); K.openSearch(); });
+  K.onPick(setSym);
+
+  $('#snapBtn').addEventListener('click', function () {
+    var a = document.createElement('a');
+    a.href = chart.snapshot(); a.download = 'kestrel-' + state.sym + '-' + state.tf + '.png'; a.click();
+    K.toast('Snapshot saved', 'kestrel-' + state.sym + '-' + state.tf + '.png', 'up');
+  });
+  $('#fsBtn').addEventListener('click', function () { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); });
+  $('#sideBtn').addEventListener('click', function () {
+    var app = $('#app'), small = matchMedia('(max-width: 1000px)').matches;
+    var cur = app.getAttribute('data-side') || (small ? 'off' : 'on');
+    var next = cur === 'on' ? 'off' : 'on';
+    app.setAttribute('data-side', next); this.setAttribute('aria-pressed', String(next === 'on'));
+  });
+  $('#bottomToggle').addEventListener('click', function () {
+    var app = $('#app'), on = app.getAttribute('data-bottom') !== 'off';
+    app.setAttribute('data-bottom', on ? 'off' : 'on');
+    this.style.transform = on ? 'rotate(180deg)' : '';
+  });
+
+  /* account slot */
+  (function () {
+    var u = K.Auth.get();
+    $('#acctSlot').innerHTML = u
+      ? '<a class="avatar" href="security.html#center" title="' + K.esc(u.email) + '" style="text-decoration:none">' + K.initials(u.name || u.email) + '</a>'
+      : '<a class="btn btn--ghost btn--sm hide-sm" href="signin.html">Sign in</a><a class="btn btn--accent btn--sm" href="signup.html">Start free</a>';
+  })();
+
+  /* ------------------------------------------------------- indicators */
+  function openModal(m) { m.setAttribute('data-open', ''); var f = m.querySelector('input,button[data-i],select'); if (f) setTimeout(function () { f.focus(); }, 20); }
+  document.querySelectorAll('.kmodal [data-close]').forEach(function (b) { b.addEventListener('click', function () { b.closest('.kmodal').removeAttribute('data-open'); }); });
+  document.querySelectorAll('#indModal, #alertModal').forEach(function (m) { m.addEventListener('click', function (e) { if (e.target === m) m.removeAttribute('data-open'); }); });
+  function renderInd() {
+    var g = null, h = '';
+    INDS.forEach(function (d) {
+      if (d.g !== g) { g = d.g; h += '<div class="ind-group">' + g + '</div>'; }
+      h += '<div class="ind" role="switch" tabindex="0" data-i="' + d.id + '" aria-checked="' + (state.ind.indexOf(d.id) >= 0) + '"><b>' + d.name + '</b><span>' + d.desc + '</span><i class="sw" aria-hidden="true"></i></div>';
+    });
+    $('#indList').innerHTML = h;
+  }
+  $('#indBtn').addEventListener('click', function () { renderInd(); openModal($('#indModal')); });
+  function toggleInd(el) {
+    var id = el.getAttribute('data-i'), on = state.ind.indexOf(id) >= 0;
+    state.ind = on ? state.ind.filter(function (x) { return x !== id; }) : state.ind.concat(id);
+    el.setAttribute('aria-checked', String(!on)); applyInd();
+  }
+  $('#indList').addEventListener('click', function (e) { var el = e.target.closest('[data-i]'); if (el) toggleInd(el); });
+  $('#indList').addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-i]')) { e.preventDefault(); toggleInd(e.target); } });
+
+  /* ----------------------------------------------------------- alerts */
+  $('#alertBtn').addEventListener('click', function () {
+    var q = D.quote(state.sym);
+    $('#alPrice').value = (+q.last.toFixed(D.decimals(q.meta.p))).toString();
+    $('#alTitle').textContent = 'Create alert on ' + state.sym;
+    openModal($('#alertModal'));
+  });
+  $('#alertForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var p = parseFloat($('#alPrice').value); if (!isFinite(p)) return;
+    state.alerts.push({ id: Date.now(), sym: state.sym, cond: $('#alCond').value, price: p, msg: $('#alMsg').value.trim(), fired: false, at: null });
+    store.set('alerts', state.alerts);
+    $('#alertModal').removeAttribute('data-open'); $('#alMsg').value = '';
+    K.toast('Alert created', state.sym + ' ' + ($('#alCond').value === 'above' ? 'crosses above ' : 'crosses below ') + D.fmt(p, state.sym), 'accent');
+    syncLines(); renderAlerts(); selectTab('t-al');
+  });
+  function renderAlerts() {
+    var el = $('#tp-al');
+    if (!state.alerts.length) { el.innerHTML = '<p class="empty">No alerts yet. Use the bell in the toolbar to watch a price level. Alerts fire while this tab is open.</p>'; return; }
+    el.innerHTML = '<table class="tbl"><thead><tr><th>Symbol</th><th>Condition</th><th>Price</th><th>Last</th><th>Status</th><th></th></tr></thead><tbody>' +
+      state.alerts.map(function (a) {
+        var q = D.quote(a.sym);
+        return '<tr><td><b>' + a.sym + '</b>' + (a.msg ? ' <span class="faint">' + K.esc(a.msg) + '</span>' : '') + '</td><td>' + (a.cond === 'above' ? 'Crosses above' : 'Crosses below') + '</td><td class="num">' + D.fmt(a.price, a.sym) + '</td><td class="num">' + D.fmt(q.last, a.sym) + '</td><td>' + (a.fired ? '<span class="chip chip--accent">Fired ' + new Date(a.at).toLocaleTimeString() + '</span>' : '<span class="chip">Active</span>') + '</td><td><button class="btn btn--ghost btn--sm" data-del-alert="' + a.id + '">Delete</button></td></tr>';
+      }).join('') + '</tbody></table>';
+  }
+  $('#tp-al').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-del-alert]'); if (!b) return;
+    state.alerts = state.alerts.filter(function (a) { return String(a.id) !== b.getAttribute('data-del-alert'); });
+    store.set('alerts', state.alerts); renderAlerts(); syncLines();
+  });
+  var prevPx = {};
+  function checkAlerts() {
+    var changed = false;
+    state.alerts.forEach(function (a) {
+      if (a.fired) return;
+      var px = D.quote(a.sym).last, pv = prevPx[a.sym];
+      if (pv == null) return;
+      if ((a.cond === 'above' && pv < a.price && px >= a.price) || (a.cond === 'below' && pv > a.price && px <= a.price)) {
+        a.fired = true; a.at = Date.now(); changed = true;
+        K.toast('Alert: ' + a.sym + ' ' + (a.cond === 'above' ? 'crossed above ' : 'crossed below ') + D.fmt(a.price, a.sym), a.msg || ('Last ' + D.fmt(px, a.sym)), 'accent');
+      }
+    });
+    D.SYMBOLS.forEach(function (s) { prevPx[s.s] = D.quote(s.s).last; });
+    if (changed) { store.set('alerts', state.alerts); syncLines(); }
+  }
+
+  /* ---------------------------------------------------- paper trading */
+  function pnl(p) { var px = D.quote(p.sym).last; return (px - p.entry) * p.qty * (p.side === 'long' ? 1 : -1); }
+  function trade(side) {
+    var qty = parseFloat($('#qty').value);
+    if (!(qty > 0)) { K.toast('Enter a quantity', 'Quantity must be greater than zero.', 'down'); return; }
+    var q = D.quote(state.sym), cost = q.last * qty;
+    var acct = state.acct;
+    var existing = acct.pos.find(function (p) { return p.sym === state.sym; });
+    var dir = side === 'buy' ? 'long' : 'short';
+    if (existing && existing.side !== dir) {
+      // reduce / close opposite
+      var closeQty = Math.min(qty, existing.qty);
+      closePos(existing, closeQty);
+      qty -= closeQty;
+      if (qty <= 0) { saveAcct(); return; }
+    }
+    if (cost > acct.cash * 4) { K.toast('Not enough buying power', 'This paper account has ' + fmtUSD(acct.cash) + ' cash.', 'down'); return; }
+    existing = acct.pos.find(function (p) { return p.sym === state.sym; });
+    if (existing) { existing.entry = (existing.entry * existing.qty + q.last * qty) / (existing.qty + qty); existing.qty += qty; }
+    else acct.pos.push({ sym: state.sym, side: dir, qty: qty, entry: q.last, t: chart.data[chart.data.length - 1].t });
+    acct.cash -= dir === 'long' ? q.last * qty : -q.last * qty;
+    acct.hist.unshift({ sym: state.sym, side: side, qty: qty, price: q.last, at: Date.now(), t: chart.data[chart.data.length - 1].t });
+    saveAcct();
+    K.toast((side === 'buy' ? 'Bought ' : 'Sold ') + qty + ' ' + state.sym, 'Filled at ' + D.fmt(q.last, state.sym) + ' (paper)', side === 'buy' ? 'up' : 'down');
+  }
+  function closePos(p, qty) {
+    qty = qty || p.qty;
+    var px = D.quote(p.sym).last, realized = (px - p.entry) * qty * (p.side === 'long' ? 1 : -1);
+    state.acct.cash += p.side === 'long' ? px * qty : -px * qty;
+    p.qty -= qty;
+    state.acct.hist.unshift({ sym: p.sym, side: p.side === 'long' ? 'sell' : 'buy', qty: qty, price: px, at: Date.now(), realized: realized, t: Math.floor(Date.now() / 1000) });
+    if (p.qty <= 1e-9) state.acct.pos = state.acct.pos.filter(function (x) { return x !== p; });
+    K.toast('Closed ' + qty + ' ' + p.sym, 'Realized ' + (realized >= 0 ? '+' : '') + fmtUSD(realized), realized >= 0 ? 'up' : 'down');
+  }
+  function saveAcct() { store.set('acct', state.acct); renderPositions(); renderHist(); syncLines(); }
+  function fmtUSD(v) { return (v < 0 ? '-$' : '$') + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function renderAcct() {
+    var open = 0, mv = 0;
+    state.acct.pos.forEach(function (p) { open += pnl(p); mv += (p.side === 'long' ? 1 : -1) * D.quote(p.sym).last * p.qty; });
+    $('#aEq').textContent = fmtUSD(state.acct.cash + mv);
+    $('#aCash').textContent = fmtUSD(state.acct.cash);
+    var e = $('#aPnl'); e.textContent = (open >= 0 ? '+' : '') + fmtUSD(open); e.className = open >= 0 ? 'up' : 'down';
+  }
+  function renderPositions() {
+    var el = $('#tp-pos');
+    renderAcct();
+    if (!state.acct.pos.length) { el.innerHTML = '<p class="empty">No open positions. Paper trade from the panel on the right: every account starts with $100,000 of simulated cash.</p>'; return; }
+    el.innerHTML = '<table class="tbl"><thead><tr><th>Symbol</th><th>Side</th><th>Qty</th><th>Entry</th><th>Last</th><th>P&amp;L</th><th>P&amp;L %</th><th></th></tr></thead><tbody>' +
+      state.acct.pos.map(function (p, i) {
+        var px = D.quote(p.sym).last, v = pnl(p), pc = v / (p.entry * p.qty) * 100, c = v >= 0 ? 'up' : 'down';
+        return '<tr><td><a href="?s=' + encodeURIComponent(p.sym) + '" data-go="' + p.sym + '"><b>' + p.sym + '</b></a></td><td><span class="chip chip--' + (p.side === 'long' ? 'up' : 'down') + '">' + (p.side === 'long' ? 'Long' : 'Short') + '</span></td><td class="num">' + p.qty + '</td><td class="num">' + D.fmt(p.entry, p.sym) + '</td><td class="num">' + D.fmt(px, p.sym) + '</td><td class="num ' + c + '">' + (v >= 0 ? '+' : '') + fmtUSD(v) + '</td><td class="num ' + c + '">' + D.fmtPct(pc) + '</td><td><button class="btn btn--sm" data-close-pos="' + i + '">Close</button></td></tr>';
+      }).join('') + '</tbody></table>';
+  }
+  function renderHist() {
+    var el = $('#tp-ord'), h = state.acct.hist;
+    if (!h.length) { el.innerHTML = '<p class="empty">Filled paper orders will be listed here.</p>'; return; }
+    el.innerHTML = '<table class="tbl"><thead><tr><th>Time</th><th>Symbol</th><th>Side</th><th>Qty</th><th>Price</th><th>Realized</th></tr></thead><tbody>' +
+      h.slice(0, 60).map(function (o) {
+        return '<tr><td class="num">' + new Date(o.at).toLocaleString() + '</td><td><b>' + o.sym + '</b></td><td class="' + (o.side === 'buy' ? 'up' : 'down') + '">' + (o.side === 'buy' ? 'Buy' : 'Sell') + '</td><td class="num">' + o.qty + '</td><td class="num">' + D.fmt(o.price, o.sym) + '</td><td class="num ' + (o.realized == null ? 'faint' : o.realized >= 0 ? 'up' : 'down') + '">' + (o.realized == null ? '' : (o.realized >= 0 ? '+' : '') + fmtUSD(o.realized)) + '</td></tr>';
+      }).join('') + '</tbody></table>';
+  }
+  $('#tp-pos').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-close-pos]');
+    if (b) { closePos(state.acct.pos[+b.getAttribute('data-close-pos')]); saveAcct(); return; }
+    var g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); setSym(g.getAttribute('data-go')); }
+  });
+
+  function syncLines() {
+    var lines = [], markers = [];
+    state.acct.pos.forEach(function (p) {
+      if (p.sym !== state.sym) return;
+      var v = pnl(p);
+      lines.push({ price: p.entry, color: p.side === 'long' ? '#22b38a' : '#ef4f5f', dash: [1, 0], label: (p.side === 'long' ? 'LONG ' : 'SHORT ') + p.qty + '   ' + (v >= 0 ? '+' : '') + fmtUSD(v) });
+    });
+    state.alerts.forEach(function (a) { if (a.sym === state.sym && !a.fired) lines.push({ price: a.price, color: '#ff8a3d', label: 'Alert ' + (a.cond === 'above' ? 'above' : 'below') }); });
+    state.acct.hist.forEach(function (o) {
+      if (o.sym !== state.sym || !o.t) return;
+      markers.push({ t: Math.floor(o.t / chart.step) * chart.step, price: o.price, side: o.side });
+    });
+    chart.setLines(lines); chart.setMarkers(markers.slice(0, 40));
+  }
+
+  /* -------------------------------------------------------- watchlist */
+  var groups = [['index', 'Indices'], ['stock', 'Stocks'], ['crypto', 'Crypto'], ['forex', 'Forex'], ['futures', 'Futures']];
+  function renderWL() {
+    var h = '';
+    groups.forEach(function (g) {
+      var rows = state.wl.filter(function (s) { return D.BY[s] && D.BY[s].t === g[0]; });
+      if (!rows.length) return;
+      h += '<div class="wl__group">' + g[1] + '</div>';
+      rows.forEach(function (s) {
+        h += '<div class="wl__row" role="button" tabindex="0" data-wl="' + s + '" aria-current="' + (s === state.sym) + '"><span><b>' + K.logo(D.BY[s]) + s + '</b></span><span class="num" data-l></span><span class="num" data-p></span><button class="rm" type="button" data-rm-wl="' + s + '" aria-label="Remove ' + s + '">&times;</button></div>';
+      });
+    });
+    $('#wlRows').innerHTML = h;
+    updWL(true);
+  }
+  var lastPx = {};
+  function updWL(first) {
+    document.querySelectorAll('[data-wl]').forEach(function (r) {
+      var s = r.getAttribute('data-wl'), q = D.quote(s);
+      var l = r.querySelector('[data-l]'), p = r.querySelector('[data-p]');
+      l.textContent = D.fmt(q.last, s);
+      p.textContent = D.fmtPct(q.chp); p.className = 'num ' + (q.chp >= 0 ? 'up' : 'down');
+      if (!first && lastPx[s] != null && lastPx[s] !== q.last) {
+        l.classList.remove('flash-up', 'flash-down'); void l.offsetWidth;
+        l.classList.add(q.last > lastPx[s] ? 'flash-up' : 'flash-down');
+      }
+      lastPx[s] = q.last;
+    });
+  }
+  $('#wlRows').addEventListener('click', function (e) {
+    var rm = e.target.closest('[data-rm-wl]');
+    if (rm) { e.stopPropagation(); state.wl = state.wl.filter(function (s) { return s !== rm.getAttribute('data-rm-wl'); }); store.set('wl', state.wl); renderWL(); return; }
+    var r = e.target.closest('[data-wl]'); if (r) setSym(r.getAttribute('data-wl'));
+  });
+  $('#wlRows').addEventListener('keydown', function (e) { var r = e.target.closest('[data-wl]'); if (r && e.key === 'Enter') setSym(r.getAttribute('data-wl')); });
+  $('#wlAdd').addEventListener('click', function () {
+    K.onPick(function (s) {
+      K.onPick(setSym);
+      if (state.wl.indexOf(s) < 0) { state.wl.push(s); store.set('wl', state.wl); renderWL(); K.toast('Added to watchlist', s); }
+      setSym(s);
+    });
+    K.openSearch();
+  });
+
+  /* ----------------------------------------------------------- detail */
+  var yearCache = {};
+  function renderDetail() {
+    var s = state.sym, m = D.BY[s];
+    if (!yearCache[s]) {
+      var y = D.series(s, '1D', 700, D.quote(s).last).slice(-252), hi = -Infinity, lo = Infinity, av = 0;
+      y.forEach(function (b) { hi = Math.max(hi, b.h); lo = Math.min(lo, b.l); av += b.v; });
+      yearCache[s] = { hi: hi, lo: lo, av: av / y.length };
+    }
+    $('#detail').innerHTML =
+      '<div class="detail__name">' + K.logo(m) + '<div><strong>' + K.esc(m.n) + '</strong><span>' + m.x + ' · ' + m.sec + '</span></div></div>' +
+      '<div class="detail__px"><span class="big num" id="dLast"></span><span class="num" id="dCh"></span></div>' +
+      '<div class="range"><span>Day range</span><div class="range__bar"><span class="range__dot" id="dDot"></span></div><div class="range__ends num"><span id="dLo"></span><span id="dHi"></span></div></div>' +
+      '<dl class="stats num"><div><dt>Open</dt><dd id="dO"></dd></div><div><dt>Volume</dt><dd id="dV"></dd></div>' +
+      '<div><dt>52w high</dt><dd>' + D.fmt(yearCache[s].hi, s) + '</dd></div><div><dt>52w low</dt><dd>' + D.fmt(yearCache[s].lo, s) + '</dd></div>' +
+      (m.cap ? '<div><dt>Mkt cap</dt><dd>' + D.fmtVol(m.cap * 1e9) + '</dd></div>' : '<div><dt>Type</dt><dd>' + m.t + '</dd></div>') +
+      '<div><dt>Avg vol</dt><dd>' + D.fmtVol(yearCache[s].av) + '</dd></div></dl>' +
+      '<div class="trade"><div class="trade__row"><label for="qty">Qty</label><input class="input num" id="qty" type="number" min="0" step="any" value="' + (m.p > 10000 ? 0.1 : m.p < 5 ? 1000 : 10) + '"><span class="demo-note" style="white-space:nowrap">Paper</span></div>' +
+      '<div class="trade__row"><button class="btn btn--down" type="button" id="sellBtn">Sell<small class="num" id="bidPx"></small></button><button class="btn btn--up" type="button" id="buyBtn">Buy<small class="num" id="askPx"></small></button></div></div>';
+    $('#buyBtn').addEventListener('click', function () { trade('buy'); });
+    $('#sellBtn').addEventListener('click', function () { trade('sell'); });
+    updDetail();
+  }
+  function updDetail() {
+    var q = D.quote(state.sym), s = state.sym;
+    var el = $('#dLast'); if (!el) return;
+    el.textContent = D.fmt(q.last, s);
+    var c = $('#dCh'); c.textContent = D.fmtCh(q.ch, s) + '  ' + D.fmtPct(q.chp); c.className = 'num ' + (q.ch >= 0 ? 'up' : 'down');
+    $('#dLo').textContent = D.fmt(q.low, s); $('#dHi').textContent = D.fmt(q.high, s);
+    $('#dDot').style.left = ((q.last - q.low) / ((q.high - q.low) || 1) * 100).toFixed(1) + '%';
+    $('#dO').textContent = D.fmt(q.open, s); $('#dV').textContent = D.fmtVol(q.vol);
+    var spr = q.last * 0.00008;
+    $('#bidPx').textContent = D.fmt(q.last - spr, s); $('#askPx').textContent = D.fmt(q.last + spr, s);
+  }
+
+  /* -------------------------------------------------------------- tabs */
+  function selectTab(id) {
+    document.querySelectorAll('[role="tab"]').forEach(function (t) {
+      var on = t.id === id; t.setAttribute('aria-selected', String(on));
+      document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+    });
+    if ($('#app').getAttribute('data-bottom') === 'off') $('#bottomToggle').click();
+  }
+  document.querySelectorAll('[role="tab"]').forEach(function (t) { t.addEventListener('click', function () { selectTab(t.id); }); });
+  var noteT;
+  $('#notes').addEventListener('input', function () { clearTimeout(noteT); var v = this.value; noteT = setTimeout(function () { store.set('note.' + state.sym, v); }, 300); });
+
+  /* ------------------------------------------------------------ live */
+  D.onTick(function () {
+    var q = D.quote(state.sym);
+    var step = D.TF[state.tf], now = Math.floor(Date.now() / 1000);
+    var last = chart.data[chart.data.length - 1];
+    if (last && now >= last.t + step) {
+      chart.pushBar({ t: last.t + step, o: last.c, h: Math.max(last.c, q.last), l: Math.min(last.c, q.last), c: q.last, v: last.v * 0.05 });
+    } else chart.updateLast(q.last, last ? last.v * 0.004 : 0);
+    if (!chart.cross) renderLegend();
+    document.title = state.sym + ' ' + D.fmt(q.last, state.sym) + ' · Kestrel';
+    updWL(); updDetail(); renderAcct(); checkAlerts();
+    if (state.acct.pos.length) { syncLines(); if (!$('#tp-pos').hidden) renderPositions(); }
+  });
+
+  /* -------------------------------------------------------- keyboard */
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    if (document.querySelector('.kmodal[data-open]')) { if (e.key === 'Escape') document.querySelectorAll('.kmodal').forEach(function (m) { m.removeAttribute('data-open'); }); return; }
+    var map = { t: 'trend', h: 'hline', v: 'vline', r: 'rect', f: 'fib', m: 'measure' };
+    if (e.altKey && map[e.key.toLowerCase()]) { e.preventDefault(); setTool(map[e.key.toLowerCase()]); return; }
+    if (e.key === 'Escape') { setTool('cursor'); chart.selected = null; chart.invalidate(); return; }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && chart.deleteSelected()) { e.preventDefault(); return; }
+    if (e.key === '+' || e.key === '=') { chart.zoom(1.2); return; }
+    if (e.key === '-') { chart.zoom(0.83); return; }
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && /^[a-z0-9]$/i.test(e.key)) { e.preventDefault(); K.onPick(setSym); K.openSearch(e.key.toUpperCase()); }
+  });
+
+  renderType(); chart.setType(state.type); applyInd(); load(); renderPositions(); renderHist(); renderAlerts(); setTool('cursor');
+  if (qs.get('welcome')) setTimeout(function () { var u = K.Auth.get(); K.toast('Welcome' + (u && u.name ? ', ' + u.name.split(' ')[0] : ''), 'Press any letter to search symbols. Alt+T draws a trend line.', 'accent'); }, 600);
+})();
+</script>
+</body>
+</html>

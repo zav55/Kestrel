@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pricing · Kestrel</title>
+<meta name="description" content="Kestrel plans: start free, then add charts, indicators and alerts as you need them.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%23ff8a3d'/><path d='M7.5 22.5 13 15l4 4.2 7.5-10' fill='none' stroke='%231b0e05' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<link rel="stylesheet" href="assets/scrollcraft.css">
+<link rel="stylesheet" href="assets/css/site.css">
+<style>
+  .bill { display: flex; align-items: center; gap: 0.9rem; margin-bottom: 2rem; }
+  .bill .chip { height: 26px; }
+  .tiers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.2rem; align-items: stretch; }
+  .tier { position: relative; display: flex; flex-direction: column; gap: 1.1rem; padding: 1.8rem; border-radius: 20px; background: var(--sc-surface); border: 1px solid var(--k-line); }
+  .tier--hi { border-color: rgba(255,138,61,0.5); background: linear-gradient(180deg, rgba(255,138,61,0.12), rgba(255,138,61,0.02) 45%), var(--sc-surface); box-shadow: 0 30px 80px -40px rgba(255,138,61,0.45); }
+  .tier h2 { margin: 0; font-size: 1.2rem; font-weight: 600; display: flex; align-items: center; gap: 0.6rem; }
+  .tier__desc { margin: 0; color: var(--sc-ink-soft); font-size: 0.95rem; min-height: 3em; }
+  .tier__price { display: flex; align-items: baseline; gap: 0.4rem; }
+  .tier__price b { font-family: var(--sc-font-display); font-size: 3rem; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .tier__price span { color: var(--sc-ink-soft); font-size: 0.92rem; }
+  .tier__note { font-size: 0.82rem; color: var(--k-faint); min-height: 1.2em; margin-top: -0.6rem; }
+  .tier ul { list-style: none; margin: 0; padding: 1.1rem 0 0; border-top: 1px solid var(--k-line); display: grid; gap: 0.7rem; font-size: 0.93rem; }
+  .tier li { display: grid; grid-template-columns: 18px 1fr; gap: 0.6rem; }
+  .tier li svg { width: 18px; height: 18px; color: var(--k-up); margin-top: 0.12rem; }
+  .tier .btn { width: 100%; }
+  .cmp { margin-top: clamp(4rem, 8vw, 6rem); }
+  .cmp h2, .faq h2 { margin: 0 0 1.2rem; font-family: var(--sc-font-display); font-size: clamp(1.7rem, 1.3rem + 1.4vw, 2.4rem); letter-spacing: -0.03em; }
+  .cmp__wrap { border: 1px solid var(--k-line); border-radius: 16px; overflow: auto; }
+  .cmp .tbl th, .cmp .tbl td { text-align: center; cursor: default; }
+  .cmp .tbl th:first-child, .cmp .tbl td:first-child { text-align: left; }
+  .cmp .tbl tbody tr { cursor: default; }
+  .cmp .tbl tbody tr:hover { background: none; }
+  .cmp .tbl td.grp { font-weight: 600; color: var(--sc-ink); background: #0d1015; padding-top: 1rem; }
+  .yes { color: var(--k-up); } .no { color: var(--k-faint); }
+  .faq { margin-top: clamp(4rem, 8vw, 6rem); display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 3rem; }
+  .faq p.lead { color: var(--sc-ink-soft); margin: 0; }
+  details { border-bottom: 1px solid var(--k-line); }
+  summary { list-style: none; cursor: pointer; padding: 1.15rem 0; font-weight: 600; display: flex; justify-content: space-between; gap: 1rem; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; color: var(--sc-ink-soft); font-size: 1.3rem; line-height: 1; transition: transform 180ms var(--sc-ease-out); }
+  details[open] summary::after { transform: rotate(45deg); }
+  details p { margin: 0 0 1.2rem; color: var(--sc-ink-soft); max-width: 62ch; }
+  @media (max-width: 920px) { .tiers { grid-template-columns: 1fr; } .faq { grid-template-columns: 1fr; gap: 1rem; } }
+</style>
+</head>
+<body data-page="pricing">
+<div data-k="bar"></div>
+
+<main class="page">
+  <header class="page-head">
+    <h1>Start free. Pay when the chart asks for more.</h1>
+    <p>Every plan includes live charts, the full screener and paper trading. Paid plans add more charts per layout, more indicators and more alerts.</p>
+  </header>
+
+  <div class="bill">
+    <div class="seg" role="group" aria-label="Billing period"><button type="button" data-b="m" aria-pressed="false">Monthly</button><button type="button" data-b="y" aria-pressed="true">Yearly</button></div>
+    <span class="chip chip--accent">Yearly saves about two months</span>
+  </div>
+
+  <div class="tiers" id="tiers"></div>
+
+  <section class="cmp" aria-labelledby="h-cmp">
+    <h2 id="h-cmp">Compare every feature</h2>
+    <div class="cmp__wrap"><table class="tbl" id="cmp"></table></div>
+  </section>
+
+  <section class="faq" aria-labelledby="h-faq">
+    <div><h2 id="h-faq">Questions</h2><p class="lead">Anything else, ask from your account page once you sign in.</p></div>
+    <div>
+      <details open><summary>Do I need a card to start?</summary><p>No. Basic is free with no card. If you pick a paid plan you can try it for 30 days and cancel before the first charge.</p></details>
+      <details><summary>Can I switch plans later?</summary><p>Yes, at any time. Upgrades apply straight away and are prorated. Downgrades take effect at the end of the current billing period.</p></details>
+      <details><summary>Is the market data real time?</summary><p>In this demonstration build every price is simulated. In production, real-time feeds depend on the exchange and some require a separate data subscription.</p></details>
+      <details><summary>Does paper trading use real money?</summary><p>Never. Paper trading uses a practice balance of $100,000 so you can test ideas without risk.</p></details>
+      <details><summary>What happens to my drawings if I downgrade?</summary><p>Nothing is deleted. If a layout has more charts or indicators than your plan allows, the extras become read only until you upgrade again.</p></details>
+    </div>
+  </section>
+</main>
+
+<div data-k="foot"></div>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/site.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (s) { return document.querySelector(s); };
+  var CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4.5 4.5L19 7"/></svg>';
+  var PLANS = [
+    { id: 'basic', name: 'Basic', m: 0, y: 0, desc: 'For learning the tools and following a handful of markets.', feats: ['1 chart per layout', '2 indicators per chart', '5 price alerts', 'Full screener and heatmap', 'Paper trading'] },
+    { id: 'pro', name: 'Pro', m: 14.95, y: 12.95, hi: true, desc: 'For active traders who watch several timeframes at once.', feats: ['4 charts per layout', '10 indicators per chart', '100 price alerts', 'Intraday bar replay', 'Custom timeframes', 'No ads'] },
+    { id: 'premium', name: 'Premium', m: 39.95, y: 33.95, desc: 'For people who run the market from multiple screens.', feats: ['8 charts per layout', 'Unlimited indicators', '400 price alerts', 'Second-based intervals', 'Priority support', 'Everything in Pro'] }
+  ];
+  var period = 'y';
+  function render() {
+    $('#tiers').innerHTML = PLANS.map(function (p) {
+      var price = p[period];
+      var note = !price ? 'Free forever' : period === 'y' ? 'Billed $' + (price * 12).toFixed(2) + ' per year' : 'Billed monthly';
+      return '<div class="tier' + (p.hi ? ' tier--hi' : '') + '"><h2>' + p.name + (p.hi ? ' <span class="chip chip--accent">Most picked</span>' : '') + '</h2>' +
+        '<p class="tier__desc">' + p.desc + '</p><div class="tier__price"><b>$' + (price ? price.toFixed(2) : '0') + '</b><span>' + (price ? '/ month' : '') + '</span></div><div class="tier__note">' + note + '</div>' +
+        '<a class="btn btn--lg ' + (p.hi ? 'btn--accent' : '') + '" href="signup.html?plan=' + p.id + '">Start free</a>' +
+        '<ul>' + p.feats.map(function (f) { return '<li>' + CHECK + '<span>' + f + '</span></li>'; }).join('') + '</ul></div>';
+    }).join('');
+  }
+  document.querySelectorAll('[data-b]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      period = b.getAttribute('data-b');
+      document.querySelectorAll('[data-b]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      render();
+    });
+  });
+  var Y = '<span class="yes" aria-label="Included">&#10003;</span>', N = '<span class="no" aria-label="Not included">&ndash;</span>';
+  var ROWS = [
+    ['Charts'], ['Charts per layout', '1', '4', '8'], ['Indicators per chart', '2', '10', 'Unlimited'], ['Drawing tools', Y, Y, Y], ['Saved layouts', '1', '10', 'Unlimited'], ['Bar replay', N, 'Intraday', 'All intervals'], ['Second-based intervals', N, N, Y],
+    ['Alerts'], ['Price alerts', '5', '100', '400'], ['Alerts on indicators', N, Y, Y], ['Alert webhooks', N, N, Y],
+    ['Markets'], ['Screener and heatmap', Y, Y, Y], ['Watchlists', '1', '20', 'Unlimited'], ['Paper trading', Y, Y, Y],
+    ['Account'], ['Two-step sign-in', Y, Y, Y], ['Session management', Y, Y, Y], ['Support', 'Help center', 'Email', 'Priority']
+  ];
+  $('#cmp').innerHTML = '<thead><tr><th>Feature</th><th>Basic</th><th>Pro</th><th>Premium</th></tr></thead><tbody>' +
+    ROWS.map(function (r) { return r.length === 1 ? '<tr><td class="grp" colspan="4">' + r[0] + '</td></tr>' : '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td><td>' + r[2] + '</td><td>' + r[3] + '</td></tr>'; }).join('') + '</tbody>';
+  render();
+})();
+</script>
+</body>
+</html>

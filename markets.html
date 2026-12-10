@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Markets · Kestrel</title>
+<meta name="description" content="Screen stocks, crypto, forex, indices and futures. Sort by move, volume or market cap and see the whole market on a heatmap.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%23ff8a3d'/><path d='M7.5 22.5 13 15l4 4.2 7.5-10' fill='none' stroke='%231b0e05' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<link rel="stylesheet" href="assets/scrollcraft.css">
+<link rel="stylesheet" href="assets/css/site.css">
+<style>
+  .idx { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin-bottom: 3rem; }
+  .idx a { display: grid; gap: 0.35rem; padding: 1.1rem 1.2rem; border-radius: 16px; background: var(--sc-surface); border: 1px solid var(--k-line); text-decoration: none; transition: border-color 160ms, transform 160ms var(--sc-ease-out); }
+  .idx a:hover { border-color: var(--k-line-strong); transform: translateY(-2px); }
+  .idx .n { font-size: 0.82rem; color: var(--k-faint); }
+  .idx .p { font-family: var(--sc-font-display); font-weight: 700; font-size: 1.55rem; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .idx canvas { width: 100%; height: 48px; margin-top: 0.3rem; }
+
+  .scr__bar { display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+  .scr__bar h2, .sect h2 { margin: 0; font-family: var(--sc-font-display); font-size: clamp(1.6rem, 1.3rem + 1vw, 2.2rem); letter-spacing: -0.03em; font-weight: 700; }
+  .scr__tools { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+  .scr__tools .input { height: 38px; width: 220px; }
+  .scr__wrap { border: 1px solid var(--k-line); border-radius: 16px; overflow: auto; max-height: 640px; background: var(--sc-canvas); }
+  .scr__wrap .tbl th { background: #0d1015; }
+  .scr__wrap canvas { width: 96px; height: 28px; display: inline-block; vertical-align: middle; }
+  .star { border: 0; background: none; color: var(--k-faint); cursor: pointer; padding: 0.2rem; font-size: 1.05rem; line-height: 1; }
+  .star[aria-pressed="true"] { color: #ffb547; }
+  .dr { display: inline-block; width: 80px; height: 4px; border-radius: 4px; background: var(--k-line-strong); position: relative; vertical-align: middle; }
+  .dr i { position: absolute; top: -3px; width: 2px; height: 10px; background: var(--sc-ink); border-radius: 2px; }
+  .sect { margin-top: clamp(3.5rem, 7vw, 6rem); }
+  .sect__head { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem; }
+  .sect__head p { margin: 0.4rem 0 0; color: var(--sc-ink-soft); }
+  #heat { height: clamp(380px, 58vh, 620px); border-radius: 16px; overflow: hidden; background: #0d1015; border: 1px solid var(--k-line); }
+  .legendbar { display: flex; align-items: center; gap: 0.5rem; font-size: 0.78rem; color: var(--k-faint); }
+  .legendbar i { width: 160px; height: 8px; border-radius: 8px; background: linear-gradient(90deg, rgb(208,40,60), rgb(38,44,54), rgb(18,164,114)); }
+  .movers { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; }
+  .movers .panel { padding: 0.6rem; }
+  .movers h3 { margin: 0.6rem 0.7rem 0.5rem; font-size: 1rem; }
+  .mv { display: grid; grid-template-columns: 1fr auto 86px; gap: 1rem; align-items: center; padding: 0.65rem 0.7rem; border-radius: 10px; text-decoration: none; }
+  .mv:hover { background: rgba(152,163,182,0.06); }
+  .mv .num:last-child { text-align: right; }
+  @media (max-width: 860px) { .idx { grid-template-columns: 1fr 1fr; } .movers { grid-template-columns: 1fr; } .hide-md { display: none; } }
+</style>
+</head>
+<body data-page="markets">
+<div data-k="bar"></div>
+<div data-k="tape"></div>
+
+<main class="page">
+  <header class="page-head">
+    <span class="demo-note">Simulated prices, updating every second</span>
+    <h1>Every market, ranked live.</h1>
+    <p>Screen stocks, crypto, forex, indices and futures in one table. Sort by any column, star what you want to follow, and click a row to open its chart.</p>
+  </header>
+
+  <div class="idx" id="idx"></div>
+
+  <section aria-labelledby="h-scr">
+    <div class="scr__bar">
+      <h2 id="h-scr">Screener</h2>
+      <div class="scr__tools">
+        <div class="seg" id="cls" role="group" aria-label="Asset class"></div>
+        <label class="visually-hidden" for="flt">Filter</label>
+        <input class="input" id="flt" type="search" placeholder="Filter by name or ticker">
+      </div>
+    </div>
+    <div class="scr__wrap">
+      <table class="tbl" id="scr">
+        <thead><tr>
+          <th data-k="s">Symbol</th><th data-k="last">Price</th><th data-k="chp">Chg %</th><th data-k="ch" class="hide-md">Chg</th>
+          <th data-k="vol">Volume</th><th data-k="range" class="hide-md">Day range</th><th data-k="cap" class="hide-md">Mkt cap</th><th data-k="sec" class="hide-md">Sector</th><th class="hide-md" style="cursor:default">48h</th><th style="cursor:default"><span class="visually-hidden">Watch</span></th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="sect" id="heatmap" aria-labelledby="h-heat">
+    <div class="sect__head">
+      <div><h2 id="h-heat">Heatmap</h2><p>Tile size is market cap. Colour is today's move.</p></div>
+      <div class="scr__tools"><div class="seg" id="heatSeg" role="group" aria-label="Heatmap universe"><button type="button" aria-pressed="true" data-h="stock">Stocks</button><button type="button" aria-pressed="false" data-h="crypto">Crypto</button></div><span class="legendbar">-3%<i></i>+3%</span></div>
+    </div>
+    <div id="heat"></div>
+  </section>
+
+  <section class="sect" aria-labelledby="h-mv">
+    <div class="sect__head"><h2 id="h-mv">Biggest moves today</h2></div>
+    <div class="movers">
+      <div class="panel"><h3 class="up">Gainers</h3><div id="gain"></div></div>
+      <div class="panel"><h3 class="down">Losers</h3><div id="lose"></div></div>
+    </div>
+  </section>
+</main>
+
+<div data-k="foot"></div>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/chart.js"></script>
+<script src="assets/js/heatmap.js"></script>
+<script src="assets/js/site.js"></script>
+<script>
+(function () {
+  'use strict';
+  var D = KData, K = Kestrel, $ = function (s) { return document.querySelector(s); };
+  var wl = JSON.parse(localStorage.getItem('kestrel.wl') || 'null') || ['SPX', 'NDX', 'AAPL', 'NVDA', 'MSFT', 'TSLA', 'BTCUSD', 'ETHUSD', 'EURUSD', 'GOLD', 'CL1!'];
+  var cls = 'all', sortK = 'cap', sortDir = -1, heatU = 'stock';
+  var CLS = [['all', 'All'], ['stock', 'Stocks'], ['crypto', 'Crypto'], ['forex', 'Forex'], ['index', 'Indices'], ['futures', 'Futures']];
+  var sp = {};
+  D.SYMBOLS.forEach(function (s) { sp[s.s] = D.series(s.s, '1H', 48, D.quote(s.s).last).map(function (b) { return b.c; }); });
+
+  $('#idx').innerHTML = ['SPX', 'NDX', 'DJI', 'DAX'].map(function (s) {
+    return '<a href="chart.html?s=' + s + '"><span class="n">' + K.esc(D.BY[s].n) + '</span><span class="p" data-ip="' + s + '"></span><span class="num" data-ic="' + s + '"></span><canvas data-isp="' + s + '"></canvas></a>';
+  }).join('');
+  function idx() {
+    ['SPX', 'NDX', 'DJI', 'DAX'].forEach(function (s) {
+      var q = D.quote(s);
+      document.querySelector('[data-ip="' + s + '"]').textContent = D.fmt(q.last, s);
+      var c = document.querySelector('[data-ic="' + s + '"]'); c.textContent = D.fmtCh(q.ch, s) + '  (' + D.fmtPct(q.chp) + ')'; c.className = 'num ' + (q.chp >= 0 ? 'up' : 'down');
+      sp[s][47] = q.last; KChart.spark(document.querySelector('[data-isp="' + s + '"]'), sp[s], q.chp >= 0 ? '#22b38a' : '#ef4f5f', true);
+    });
+  }
+
+  $('#cls').innerHTML = CLS.map(function (c) { return '<button type="button" data-c="' + c[0] + '" aria-pressed="' + (c[0] === cls) + '">' + c[1] + '</button>'; }).join('');
+  $('#cls').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-c]'); if (!b) return;
+    cls = b.getAttribute('data-c');
+    this.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+    table(true);
+  });
+  $('#flt').addEventListener('input', function () { table(true); });
+  document.querySelectorAll('#scr th[data-k]').forEach(function (th) {
+    th.addEventListener('click', function () {
+      var k = th.getAttribute('data-k');
+      if (sortK === k) sortDir *= -1; else { sortK = k; sortDir = k === 's' || k === 'sec' ? 1 : -1; }
+      table(true);
+    });
+  });
+
+  var last = {};
+  function rows() {
+    var f = $('#flt').value.trim().toLowerCase();
+    return D.SYMBOLS.filter(function (s) {
+      return (cls === 'all' || s.t === cls) && (!f || s.s.toLowerCase().indexOf(f) >= 0 || s.n.toLowerCase().indexOf(f) >= 0);
+    }).map(function (s) { var q = D.quote(s.s); q.range = (q.last - q.low) / ((q.high - q.low) || 1); q.cap = s.cap; q.sec = s.sec; q.s = s.s; return q; })
+      .sort(function (a, b) { var x = a[sortK], y = b[sortK]; return (typeof x === 'string' ? x.localeCompare(y) : x - y) * sortDir; });
+  }
+  function table(rebuild) {
+    document.querySelectorAll('#scr th[data-k]').forEach(function (th) {
+      if (th.getAttribute('data-k') === sortK) th.setAttribute('aria-sort', sortDir > 0 ? 'ascending' : 'descending'); else th.removeAttribute('aria-sort');
+    });
+    var data = rows(), tb = $('#scr tbody');
+    var order = data.map(function (q) { return q.s; }).join();
+    if (rebuild || tb.getAttribute('data-order') !== order) {
+      tb.setAttribute('data-order', order);
+      tb.innerHTML = data.map(function (q) {
+        var m = q.meta;
+        return '<tr data-s="' + q.s + '"><td><span class="sym">' + K.logo(m) + '<span class="sym__name"><b>' + q.s + '</b><span>' + K.esc(m.n) + '</span></span></span></td>' +
+          '<td class="num" data-f="last"></td><td class="num" data-f="chp"></td><td class="num hide-md" data-f="ch"></td><td class="num" data-f="vol"></td>' +
+          '<td class="hide-md"><span class="dr"><i data-f="dr"></i></span></td><td class="num hide-md">' + (m.cap ? '$' + D.fmtVol(m.cap * 1e9) : '<span class="faint">n/a</span>') + '</td>' +
+          '<td class="hide-md soft">' + m.sec + '</td><td class="hide-md"><canvas data-sp="' + q.s + '"></canvas></td>' +
+          '<td><button class="star" type="button" data-star="' + q.s + '" aria-pressed="' + (wl.indexOf(q.s) >= 0) + '" aria-label="Add ' + q.s + ' to watchlist">&#9733;</button></td></tr>';
+      }).join('') || '<tr><td colspan="10" class="soft" style="text-align:left;padding:2rem">No symbols match that filter.</td></tr>';
+      data.forEach(function (q) { var c = tb.querySelector('[data-sp="' + q.s + '"]'); if (c && c.offsetParent) KChart.spark(c, sp[q.s], q.chp >= 0 ? '#22b38a' : '#ef4f5f'); });
+    }
+    data.forEach(function (q) {
+      var tr = tb.querySelector('tr[data-s="' + q.s + '"]'); if (!tr) return;
+      var cl = q.chp >= 0 ? 'up' : 'down';
+      var lc = tr.querySelector('[data-f="last"]');
+      lc.textContent = D.fmt(q.last, q.s);
+      if (last[q.s] != null && last[q.s] !== q.last) { lc.classList.remove('flash-up', 'flash-down'); void lc.offsetWidth; lc.classList.add(q.last > last[q.s] ? 'flash-up' : 'flash-down'); }
+      last[q.s] = q.last;
+      var c1 = tr.querySelector('[data-f="chp"]'); c1.textContent = D.fmtPct(q.chp); c1.className = 'num ' + cl;
+      var c2 = tr.querySelector('[data-f="ch"]'); c2.textContent = D.fmtCh(q.ch, q.s); c2.className = 'num hide-md ' + cl;
+      tr.querySelector('[data-f="vol"]').textContent = D.fmtVol(q.vol);
+      tr.querySelector('[data-f="dr"]').style.left = (q.range * 100).toFixed(1) + '%';
+    });
+  }
+  $('#scr tbody').addEventListener('click', function (e) {
+    var st = e.target.closest('[data-star]');
+    if (st) {
+      var s = st.getAttribute('data-star'), on = wl.indexOf(s) >= 0;
+      wl = on ? wl.filter(function (x) { return x !== s; }) : wl.concat(s);
+      localStorage.setItem('kestrel.wl', JSON.stringify(wl));
+      st.setAttribute('aria-pressed', String(!on));
+      K.toast(on ? 'Removed from watchlist' : 'Added to watchlist', s + (on ? '' : ' now shows in your chart sidebar.'), on ? '' : 'accent');
+      return;
+    }
+    var tr = e.target.closest('tr[data-s]'); if (tr) location.href = 'chart.html?s=' + encodeURIComponent(tr.getAttribute('data-s'));
+  });
+
+  $('#heatSeg').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-h]'); if (!b) return;
+    heatU = b.getAttribute('data-h');
+    this.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+    heat();
+  });
+  function heat() {
+    KHeat.render($('#heat'), D.SYMBOLS.filter(function (s) { return s.t === heatU; }).map(function (s) {
+      return { key: s.s, label: s.s, value: s.cap, chp: D.quote(s.s).chp };
+    }), { gap: 3, href: function (it) { return 'chart.html?s=' + encodeURIComponent(it.key); } });
+  }
+  function movers() {
+    var all = D.SYMBOLS.filter(function (s) { return s.t === 'stock' || s.t === 'crypto'; }).map(function (s) { return D.quote(s.s); }).sort(function (a, b) { return b.chp - a.chp; });
+    var row = function (q) { return '<a class="mv" href="chart.html?s=' + encodeURIComponent(q.sym) + '"><span class="sym">' + K.logo(q.meta) + '<span class="sym__name"><b>' + q.sym + '</b><span>' + K.esc(q.meta.n) + '</span></span></span><span class="num">' + D.fmt(q.last, q.sym) + '</span><span class="num ' + (q.chp >= 0 ? 'up' : 'down') + '">' + D.fmtPct(q.chp) + '</span></a>'; };
+    $('#gain').innerHTML = all.slice(0, 5).map(row).join('');
+    $('#lose').innerHTML = all.slice(-5).reverse().map(row).join('');
+  }
+
+  var n = 0;
+  D.onTick(function () { idx(); table(false); n++; if (n % 3 === 0) { heat(); movers(); } });
+  idx(); table(true); heat(); movers();
+  addEventListener('resize', function () { heat(); idx(); });
+  if (location.hash === '#heatmap') setTimeout(function () { $('#heatmap').scrollIntoView(); }, 50);
+})();
+</script>
+</body>
+</html>

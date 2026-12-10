@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ideas · Kestrel</title>
+<meta name="description" content="Chart ideas from the Kestrel community: setups, levels and lessons, each one drawn on a live chart.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%23ff8a3d'/><path d='M7.5 22.5 13 15l4 4.2 7.5-10' fill='none' stroke='%231b0e05' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<link rel="stylesheet" href="assets/scrollcraft.css">
+<link rel="stylesheet" href="assets/css/site.css">
+<style>
+  .bar2 { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1.6rem; }
+  .chips { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+  .chips button { height: 32px; padding: 0 0.85rem; border-radius: 999px; border: 1px solid var(--k-line-strong); background: transparent; color: var(--sc-ink-soft); font-size: 0.84rem; font-weight: 600; cursor: pointer; }
+  .chips button[aria-pressed="true"] { background: var(--sc-ink); color: var(--sc-canvas); border-color: transparent; }
+  .feed { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 1.2rem; grid-auto-flow: dense; }
+  .idea { grid-column: span 4; display: flex; flex-direction: column; border-radius: 18px; background: var(--sc-surface); border: 1px solid var(--k-line); overflow: hidden; transition: border-color 160ms, transform 200ms var(--sc-ease-out); }
+  .idea:hover { border-color: var(--k-line-strong); transform: translateY(-2px); }
+  .idea--wide { grid-column: span 8; }
+  .idea--wide .idea__chart { height: 320px; }
+  .idea__chart { position: relative; height: 210px; background: #0c0f14; border-bottom: 1px solid var(--k-line); cursor: pointer; }
+  .idea__chart > div { position: absolute; inset: 0; }
+  .idea__sym { position: absolute; left: 10px; top: 10px; z-index: 2; display: flex; gap: 0.4rem; pointer-events: none; }
+  .idea__body { padding: 1.1rem 1.2rem 1.2rem; display: grid; gap: 0.6rem; flex: 1; align-content: start; }
+  .idea h3 { margin: 0; font-size: 1.08rem; line-height: 1.3; letter-spacing: -0.01em; }
+  .idea p { margin: 0; color: var(--sc-ink-soft); font-size: 0.92rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .idea__meta { display: flex; align-items: center; gap: 0.6rem; margin-top: auto; padding-top: 0.6rem; font-size: 0.82rem; color: var(--k-faint); }
+  .idea__meta .who { display: flex; align-items: center; gap: 0.5rem; color: var(--sc-ink-soft); font-weight: 500; }
+  .idea__meta .av { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 0.64rem; font-weight: 700; color: #0a0c10; }
+  .idea__meta .grow { flex: 1; }
+  .like { display: inline-flex; align-items: center; gap: 0.35rem; border: 0; background: none; color: var(--k-faint); cursor: pointer; font-size: 0.82rem; padding: 0.2rem 0.4rem; border-radius: 6px; }
+  .like:hover { color: var(--sc-ink); background: rgba(152,163,182,0.08); }
+  .like[aria-pressed="true"] { color: var(--k-down); }
+  .like svg { width: 15px; height: 15px; }
+  .pubform { padding: 1.1rem; display: grid; gap: 0.9rem; }
+  .pubform .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
+  .pubform textarea.input { height: 110px; padding: 0.7rem 0.9rem; resize: vertical; }
+  @media (max-width: 1000px) { .idea, .idea--wide { grid-column: span 6; } }
+  @media (max-width: 680px) { .idea, .idea--wide { grid-column: 1 / -1; } }
+</style>
+</head>
+<body data-page="ideas">
+<div data-k="bar"></div>
+
+<main class="page">
+  <header class="page-head">
+    <h1>Ideas worth a second look.</h1>
+    <p>Setups, levels and lessons from traders on Kestrel. Every idea is drawn on a working chart, so you can open it and check the reasoning yourself.</p>
+  </header>
+
+  <div class="bar2">
+    <div class="chips" id="chips" role="group" aria-label="Filter ideas"></div>
+    <button class="btn btn--accent" type="button" id="pubBtn">Publish an idea</button>
+  </div>
+  <div class="feed" id="feed"></div>
+  <p class="demo-note" style="margin-top:2rem">Sample community content for demonstration. Not investment advice.</p>
+</main>
+
+<div class="kmodal" id="pub" role="dialog" aria-modal="true" aria-labelledby="pubT">
+  <div class="kmodal__box" style="max-width:560px">
+    <div class="kmodal__head"><h3 id="pubT">Publish an idea</h3><button class="icon-btn" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <form class="pubform" id="pubForm">
+      <div class="field"><label for="pTitle">Title</label><input class="input" id="pTitle" required maxlength="90" placeholder="What are you seeing?"></div>
+      <div class="row">
+        <div class="field"><label for="pSym">Symbol</label><select class="input" id="pSym"></select></div>
+        <div class="field"><label for="pDir">Bias</label><select class="input" id="pDir"><option value="long">Long</option><option value="short">Short</option><option value="edu">Education</option></select></div>
+      </div>
+      <div class="field"><label for="pText">Your reasoning</label><textarea class="input" id="pText" required placeholder="Levels, triggers and where the idea is wrong."></textarea></div>
+      <button class="btn btn--accent" type="submit">Publish</button>
+    </form>
+  </div>
+</div>
+
+<div data-k="foot"></div>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/chart.js"></script>
+<script src="assets/js/site.js"></script>
+<script>
+(function () {
+  'use strict';
+  var D = KData, K = Kestrel, $ = function (s) { return document.querySelector(s); };
+  var SEED = [
+    { sym: 'BTCUSD', tf: '4H', dir: 'long', who: 'tape_reader', t: 2, title: 'Bitcoin holding the 0.618 after a clean three-wave pullback', text: 'Price retraced into the 0.618 of the last leg and printed two higher lows on rising volume. I want a 4H close above the range high before adding. Invalidation is a close below the swing low.', tool: 'fib', wide: true },
+    { sym: 'NVDA', tf: '1D', dir: 'short', who: 'northwind', t: 5, title: 'NVDA lost its 50-day. Watching for a retest from below', text: 'First daily close under the 50 SMA in weeks. If the retest fails I expect a move toward the prior base. A reclaim of the average cancels it.', tool: 'sma' },
+    { sym: 'EURUSD', tf: '1H', dir: 'edu', who: 'pip_theory', t: 7, title: 'How I mark a range before the London open', text: 'Take the Asian session high and low, extend them, and wait for a sweep of one side. This chart shows the exact boxes I draw each morning.', tool: 'rect' },
+    { sym: 'GOLD', tf: '1D', dir: 'long', who: 'bullion_desk', t: 11, title: 'Gold compressing inside the bands', text: 'Bollinger width is near its tightest of the quarter. Compression tends to end with expansion; I am waiting for direction rather than guessing it.', tool: 'bb' },
+    { sym: 'TSLA', tf: '1D', dir: 'short', who: 'mean_revert', t: 14, title: 'TSLA stretched: RSI over 70 into resistance', text: 'Momentum is extended into a level that rejected price twice. Not a short trigger on its own, but I am tightening stops on longs.', tool: 'rsi', wide: true },
+    { sym: 'ETHUSD', tf: '4H', dir: 'long', who: 'chain_flow', t: 20, title: 'ETH trendline from the swing low still intact', text: 'Three touches on the rising line. I buy the fourth touch with a stop under the line and the first target at the range high.', tool: 'trend' },
+    { sym: 'SPX', tf: '1D', dir: 'edu', who: 'macro_maps', t: 26, title: 'Reading MACD crosses on the index without overtrading them', text: 'Signal-line crosses near zero matter more than crosses far from it. Here are the last few, and which ones I would have ignored.', tool: 'macd' },
+    { sym: 'AAPL', tf: '1D', dir: 'long', who: 'quality_compounder', t: 31, title: 'AAPL basing above the 200-day', text: 'Higher lows for a month while holding the long average. A break of the base high is my entry, with the average as the line in the sand.', tool: 'sma200' }
+  ];
+  var COLORS = ['#ff8a3d', '#5aa9ff', '#4fd1c5', '#c38bff', '#ffb547', '#ff7aa8', '#22b38a'];
+  var mine = JSON.parse(localStorage.getItem('kestrel.ideas') || '[]');
+  var likes = JSON.parse(localStorage.getItem('kestrel.likes') || '{}');
+  var filt = 'All', charts = [];
+  var FILTERS = ['All', 'Long', 'Short', 'Education', 'Crypto', 'Stocks', 'Forex'];
+
+  $('#chips').innerHTML = FILTERS.map(function (f) { return '<button type="button" data-f="' + f + '" aria-pressed="' + (f === filt) + '">' + f + '</button>'; }).join('');
+  $('#chips').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-f]'); if (!b) return; filt = b.getAttribute('data-f');
+    this.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); render();
+  });
+
+  function baseLikes(i) { var r = D.rng(D.hash(i.title)); return 12 + Math.floor(r() * 300); }
+  function render() {
+    charts.forEach(function (c) { c.destroy(); }); charts = [];
+    var all = mine.concat(SEED).filter(function (i) {
+      var m = D.BY[i.sym];
+      return filt === 'All' || (filt === 'Long' && i.dir === 'long') || (filt === 'Short' && i.dir === 'short') || (filt === 'Education' && i.dir === 'edu') ||
+        (filt === 'Crypto' && m.t === 'crypto') || (filt === 'Stocks' && m.t === 'stock') || (filt === 'Forex' && m.t === 'forex');
+    });
+    $('#feed').innerHTML = all.length ? all.map(function (i, k) {
+      var id = D.hash(i.title).toString(36), liked = !!likes[id], n = baseLikes(i) + (liked ? 1 : 0);
+      var dirChip = i.dir === 'long' ? '<span class="chip chip--up">Long</span>' : i.dir === 'short' ? '<span class="chip chip--down">Short</span>' : '<span class="chip">Education</span>';
+      var col = COLORS[D.hash(i.who) % COLORS.length];
+      return '<article class="idea' + (i.wide && filt === 'All' ? ' idea--wide' : '') + '">' +
+        '<div class="idea__chart" data-open="' + i.sym + '" data-tf="' + i.tf + '" title="Open ' + i.sym + ' chart"><div class="idea__sym"><span class="chip" style="background:rgba(12,15,20,0.85);color:var(--sc-ink)">' + i.sym + ' · ' + i.tf + '</span>' + dirChip + '</div><div data-c="' + k + '"></div></div>' +
+        '<div class="idea__body"><h3>' + K.esc(i.title) + '</h3><p>' + K.esc(i.text) + '</p>' +
+        '<div class="idea__meta"><span class="who"><span class="av" style="background:' + col + '">' + i.who.slice(0, 2).toUpperCase() + '</span>' + K.esc(i.who) + '</span><span>' + (i.t === 0 ? 'just now' : i.t + 'h ago') + '</span><span class="grow"></span>' +
+        '<button class="like" type="button" data-like="' + id + '" aria-pressed="' + liked + '" aria-label="Like"><svg viewBox="0 0 24 24" fill="' + (liked ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="2"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><span class="num">' + n + '</span></button></div></div></article>';
+    }).join('') : '<p class="soft">No ideas in this filter yet.</p>';
+    all.forEach(function (i, k) { charts.push(mini(document.querySelector('[data-c="' + k + '"]'), i)); });
+  }
+
+  function mini(el, i) {
+    var q = D.quote(i.sym), bars = D.series(i.sym, i.tf, 140, q.last);
+    var ov = [], panes = [];
+    if (i.tool === 'sma') ov.push({ type: 'sma', n: 50, color: '#c38bff' });
+    if (i.tool === 'sma200') ov.push({ type: 'sma', n: 100, color: '#ff7aa8' });
+    if (i.tool === 'bb') ov.push({ type: 'bb', n: 20, k: 2, color: '#4fd1c5' });
+    if (i.tool === 'rsi') panes.push({ type: 'rsi', n: 14 });
+    if (i.tool === 'macd') panes.push({ type: 'macd' });
+    var c = new KChart(el, { panZoom: false, axes: false, volume: false, lastLine: false, rightPad: 3, theme: { bg: '#0c0f14' }, overlays: ov, panes: panes });
+    c.setData(bars); c.fit(140);
+    var lo = 0, hi = 0; bars.forEach(function (b, j) { if (b.l < bars[lo].l) lo = j; if (b.h > bars[hi].h) hi = j; });
+    var d = [];
+    if (i.tool === 'fib') { var a = Math.min(lo, hi), b = Math.max(lo, hi); d.push({ type: 'fib', a: { t: bars[a].t, p: a === lo ? bars[lo].l : bars[hi].h }, b: { t: bars[b].t, p: b === hi ? bars[hi].h : bars[lo].l } }); }
+    if (i.tool === 'trend') { var s1 = Math.max(0, lo - 10); d.push({ type: 'ray', a: { t: bars[lo].t, p: bars[lo].l }, b: { t: bars[Math.min(139, lo + 30)].t, p: bars[Math.min(139, lo + 30)].l }, color: '#ffb547' }); }
+    if (i.tool === 'rect') { for (var k = 0; k < 3; k++) { var st = 20 + k * 40, en = st + 22, h = -Infinity, l = Infinity; for (var j = st; j < en; j++) { h = Math.max(h, bars[j].h); l = Math.min(l, bars[j].l); } d.push({ type: 'rect', a: { t: bars[st].t, p: h }, b: { t: bars[en].t, p: l }, color: '#5aa9ff' }); } }
+    if (i.tool === 'rsi' || i.tool === 'sma') d.push({ type: 'hline', a: { t: bars[hi].t, p: bars[hi].h * 0.998 }, color: '#ef4f5f' });
+    c.setDrawings(d);
+    return c;
+  }
+
+  $('#feed').addEventListener('click', function (e) {
+    var l = e.target.closest('[data-like]');
+    if (l) {
+      var id = l.getAttribute('data-like'), on = !likes[id];
+      if (on) likes[id] = 1; else delete likes[id];
+      localStorage.setItem('kestrel.likes', JSON.stringify(likes));
+      l.setAttribute('aria-pressed', String(on)); l.querySelector('svg').setAttribute('fill', on ? 'currentColor' : 'none');
+      var n = l.querySelector('.num'); n.textContent = +n.textContent + (on ? 1 : -1);
+      return;
+    }
+    var o = e.target.closest('[data-open]');
+    if (o) location.href = 'chart.html?s=' + encodeURIComponent(o.getAttribute('data-open')) + '&tf=' + o.getAttribute('data-tf');
+  });
+
+  /* publish */
+  $('#pSym').innerHTML = D.SYMBOLS.map(function (s) { return '<option value="' + s.s + '">' + s.s + ' · ' + K.esc(s.n) + '</option>'; }).join('');
+  var modal = $('#pub');
+  $('#pubBtn').addEventListener('click', function () {
+    if (!K.Auth.get()) { K.toast('Sign in to publish', 'Ideas are posted under your account name.', 'accent'); setTimeout(function () { location.href = 'signin.html?next=ideas.html'; }, 900); return; }
+    modal.setAttribute('data-open', ''); setTimeout(function () { $('#pTitle').focus(); }, 20);
+  });
+  modal.querySelector('[data-close]').addEventListener('click', function () { modal.removeAttribute('data-open'); });
+  modal.addEventListener('click', function (e) { if (e.target === modal) modal.removeAttribute('data-open'); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') modal.removeAttribute('data-open'); });
+  $('#pubForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var u = K.Auth.get();
+    var dir = $('#pDir').value;
+    mine.unshift({ sym: $('#pSym').value, tf: '1D', dir: dir, who: (u.name || u.email).split(/[\s@]/)[0].toLowerCase(), t: 0, title: $('#pTitle').value.trim(), text: $('#pText').value.trim(), tool: dir === 'edu' ? 'macd' : 'trend', wide: true });
+    localStorage.setItem('kestrel.ideas', JSON.stringify(mine));
+    modal.removeAttribute('data-open'); this.reset(); filt = 'All';
+    document.querySelectorAll('#chips button').forEach(function (x) { x.setAttribute('aria-pressed', String(x.getAttribute('data-f') === 'All')); });
+    render(); scrollTo({ top: 0, behavior: 'smooth' });
+    K.toast('Idea published', 'It is at the top of the feed on this device.', 'up');
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

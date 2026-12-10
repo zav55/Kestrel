@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kestrel · Charts, screeners and alerts for every market</title>
+<meta name="claude:search" content="A multi-page website for Kestrel, a fictional trading and charting platform, built as a client demo. It has a landing page with a live candlestick chart and a scroll-driven session replay, a full charting terminal with indicators, drawing tools, watchlist, alerts and paper trading, plus a markets screener with heatmap, community ideas, pricing, a security center and sign in and sign up pages. Dark theme with orange accents; all prices are simulated. Similar in kind to stock charting and trading terminals.">
+<meta name="description" content="Kestrel is a charting terminal for people who make their own calls: live charts, a screener for every market, alerts that fire on time and paper trading.">
+<meta name="theme-color" content="#0a0c10">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%23ff8a3d'/><path d='M7.5 22.5 13 15l4 4.2 7.5-10' fill='none' stroke='%231b0e05' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<link rel="stylesheet" href="assets/scrollcraft.css">
+<link rel="stylesheet" href="assets/css/site.css">
+<style>
+  /* ---------------------------------------------------------------- hero */
+  .hero { padding: clamp(3rem, 7vw, 6rem) clamp(1.25rem, 4vw, 3rem) clamp(2.5rem, 5vw, 4rem); max-width: 88rem; margin: 0 auto; }
+  .hero__top { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 4rem); align-items: end; margin-bottom: clamp(2rem, 4vw, 3rem); }
+  .hero h1 { margin: 0; font-family: var(--sc-font-display); font-weight: 700; font-size: clamp(2.7rem, 1.6rem + 4.4vw, 5.6rem); line-height: 0.98; letter-spacing: -0.045em; text-wrap: balance; }
+  .hero h1 em { font-style: normal; color: var(--sc-accent); }
+  .hero__side { display: grid; gap: 1.4rem; padding-bottom: 0.4rem; }
+  .hero__side p { margin: 0; color: var(--sc-ink-soft); font-size: 1.08rem; max-width: 44ch; }
+  .hero__ctas { display: flex; flex-wrap: wrap; gap: 0.7rem; }
+
+  .surface { position: relative; border-radius: 18px; background: #0c0f14; border: 1px solid var(--k-line-strong); overflow: hidden;
+    box-shadow: 0 1px 0 rgba(255,255,255,0.05) inset, 0 40px 120px -40px rgba(255,138,61,0.22), 0 30px 60px -30px rgba(0,0,0,0.8); }
+  .surface__bar { display: flex; align-items: center; gap: 0.3rem; height: 48px; padding: 0 0.6rem; border-bottom: 1px solid var(--k-line); overflow-x: auto; scrollbar-width: none; }
+  .surface__bar::-webkit-scrollbar { display: none; }
+  .stab { display: inline-flex; align-items: center; gap: 0.5rem; height: 34px; padding: 0 0.75rem; border-radius: 8px; border: 0; background: transparent; color: var(--sc-ink-soft); font-size: 0.86rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .stab:hover { color: var(--sc-ink); background: rgba(152,163,182,0.08); }
+  .stab[aria-pressed="true"] { color: var(--sc-ink); background: rgba(152,163,182,0.12); }
+  .stab .num { font-weight: 500; }
+  .surface__bar .grow { flex: 1; }
+  .surface__chart { position: relative; height: clamp(340px, 56vh, 560px); }
+  .surface__legend { position: absolute; left: 12px; top: 10px; z-index: 2; pointer-events: none; display: flex; gap: 0.9rem; align-items: baseline; font-size: 0.84rem; flex-wrap: wrap; }
+  .surface__legend b { font-size: 1.02rem; }
+  .surface__px { font-family: var(--sc-font-display); font-weight: 700; font-size: 1.5rem; letter-spacing: -0.02em; }
+  .surface__hint { position: absolute; right: 80px; bottom: 36px; z-index: 2; font-size: 0.78rem; color: var(--k-faint); pointer-events: none; }
+
+  /* ------------------------------------------------------------ replay */
+  .replay [data-sc-stage] { height: 100vh; height: 100svh; display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 1px; background: #07090c; padding-top: var(--k-bar-h); }
+  .replay__chart { position: relative; background: #0c0f14; }
+  #replayChart { position: absolute; inset: 0; }
+  .replay__head { position: absolute; z-index: 3; left: 16px; top: 14px; display: grid; gap: 0.2rem; pointer-events: none; }
+  .replay__head b { font-size: 1.02rem; }
+  .replay__clock { position: absolute; z-index: 3; right: 84px; top: 14px; display: flex; gap: 0.6rem; align-items: center; font-size: 0.84rem; color: var(--sc-ink-soft); }
+  .replay__clock .num { color: var(--sc-ink); font-weight: 600; font-size: 1rem; }
+  .rec { width: 8px; height: 8px; border-radius: 50%; background: var(--k-down); animation: blink 1.2s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0.2; } }
+  .log { background: #0c0f14; display: flex; flex-direction: column; min-height: 0; }
+  .log__head { padding: 1.1rem 1.2rem 0.9rem; border-bottom: 1px solid var(--k-line); }
+  .log__head h2 { margin: 0; font-size: 1.02rem; font-weight: 600; }
+  .log__head p { margin: 0.3rem 0 0; font-size: 0.86rem; color: var(--sc-ink-soft); }
+  .log ol { list-style: none; margin: 0; padding: 0.6rem; display: grid; gap: 0.5rem; overflow: hidden; align-content: start; flex: 1; }
+  .log li { display: grid; grid-template-columns: 54px 1fr; gap: 0.7rem; padding: 0.8rem 0.85rem; border-radius: 12px; background: #11161e; border: 1px solid var(--k-line); opacity: 0.18; transform: translateY(6px); transition: opacity 300ms var(--sc-ease-out), transform 300ms var(--sc-ease-out), border-color 300ms; }
+  .log li[data-on] { opacity: 1; transform: none; }
+  .log li[data-now] { border-color: rgba(255,138,61,0.5); }
+  .log time { font-size: 0.8rem; color: var(--k-faint); font-variant-numeric: tabular-nums; padding-top: 0.1rem; }
+  .log li strong { display: block; font-size: 0.92rem; font-weight: 600; }
+  .log li span { font-size: 0.84rem; color: var(--sc-ink-soft); }
+  .log__foot { padding: 0.9rem 1.2rem; border-top: 1px solid var(--k-line); font-size: 0.8rem; color: var(--k-faint); display: flex; justify-content: space-between; gap: 1rem; }
+  .log__prog { height: 3px; background: var(--k-line); border-radius: 3px; overflow: hidden; margin: 0 1.2rem 1rem; }
+  .log__prog i { display: block; height: 100%; width: calc(var(--sc-p, 0) * 100%); background: var(--sc-accent); }
+
+  /* -------------------------------------------------------------- tools */
+  .kit [data-sc-stage] { height: 100vh; height: 100svh; display: flex; align-items: center; overflow: hidden; }
+  .rail { gap: 1.25rem; padding-inline: clamp(1.25rem, 5vw, 5rem); align-items: stretch; }
+  .rail__lead { flex: 0 0 min(420px, 80vw); display: grid; align-content: center; gap: 1rem; padding-right: 2rem; }
+  .rail__lead h2 { margin: 0; font-family: var(--sc-font-display); font-size: clamp(2.2rem, 1.5rem + 2.6vw, 3.6rem); line-height: 1; letter-spacing: -0.04em; font-weight: 700; }
+  .rail__lead p { margin: 0; color: var(--sc-ink-soft); max-width: 36ch; }
+  .tool { flex: 0 0 auto; width: var(--w, 380px); height: min(560px, 70vh); display: flex; flex-direction: column; border-radius: 18px; background: var(--sc-surface); border: 1px solid var(--k-line); box-shadow: var(--sc-edge), var(--sc-e2); overflow: hidden; }
+  .tool__vis { position: relative; flex: 1; min-height: 0; overflow: hidden; border-bottom: 1px solid var(--k-line); background: #0c0f14; }
+  .tool__vis > .c { position: absolute; inset: 0; }
+  .tool__txt { padding: 1.2rem 1.3rem 1.4rem; display: grid; gap: 0.4rem; }
+  .tool__txt h3 { margin: 0; font-size: 1.15rem; font-weight: 600; letter-spacing: -0.01em; }
+  .tool__txt p { margin: 0; font-size: 0.92rem; color: var(--sc-ink-soft); max-width: 40ch; }
+  .tool__txt a { font-size: 0.88rem; font-weight: 600; color: var(--sc-accent); text-decoration: none; margin-top: 0.3rem; }
+  .tool__txt a:hover { text-decoration: underline; }
+  .mini-tbl { position: absolute; inset: 0; padding: 0.6rem 0.8rem; display: grid; align-content: start; font-size: 0.86rem; }
+  .mini-tbl div { display: grid; grid-template-columns: 1fr auto 72px; gap: 0.8rem; padding: 0.55rem 0.3rem; border-bottom: 1px solid var(--k-line); align-items: center; }
+  .mini-tbl div span:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+  .mini-alerts { position: absolute; inset: auto 0.8rem 0.8rem; display: grid; gap: 0.45rem; z-index: 2; }
+  .mini-alerts div { display: flex; justify-content: space-between; gap: 0.8rem; padding: 0.55rem 0.75rem; border-radius: 10px; background: rgba(17,22,30,0.92); border: 1px solid var(--k-line); font-size: 0.82rem; backdrop-filter: blur(6px); }
+  .pnl { position: absolute; inset: 0; display: grid; align-content: center; justify-items: start; gap: 0.6rem; padding: 1.5rem; }
+  .pnl__big { font-family: var(--sc-font-display); font-weight: 700; font-size: clamp(2.4rem, 2rem + 1.5vw, 3.4rem); letter-spacing: -0.04em; line-height: 1; }
+  .pnl dl { display: grid; grid-template-columns: auto auto; gap: 0.35rem 1.6rem; margin: 0.6rem 0 0; font-size: 0.86rem; }
+  .pnl dt { color: var(--k-faint); }
+  .pnl dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* ----------------------------------------------------------- markets */
+  .mk { padding: var(--sc-section) clamp(1.25rem, 5vw, 5rem); max-width: 88rem; margin: 0 auto; }
+  .mk__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 1.5rem; margin-bottom: 2rem; }
+  .mk__head h2 { margin: 0; font-family: var(--sc-font-display); font-size: clamp(2rem, 1.4rem + 2.2vw, 3.2rem); letter-spacing: -0.035em; line-height: 1.02; font-weight: 700; max-width: 16ch; }
+  .mk__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--k-line); border: 1px solid var(--k-line); border-radius: 18px; overflow: hidden; }
+  .mcard { display: grid; gap: 0.6rem; padding: 1.2rem 1.2rem 1rem; background: var(--sc-canvas); text-decoration: none; transition: background-color 160ms; }
+  .mcard:hover { background: #10141b; }
+  .mcard__top { display: flex; justify-content: space-between; gap: 0.5rem; align-items: center; }
+  .mcard__px { font-family: var(--sc-font-display); font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .mcard canvas { width: 100%; height: 56px; }
+  .mcard__name { font-size: 0.8rem; color: var(--k-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* ---------------------------------------------------------- security */
+  .sec { padding: var(--sc-section) clamp(1.25rem, 5vw, 5rem); max-width: 88rem; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: clamp(2rem, 6vw, 6rem); align-items: center; }
+  .sec h2 { text-wrap: balance; margin: 0 0 1rem; font-family: var(--sc-font-display); font-size: clamp(2rem, 1.4rem + 2.2vw, 3.2rem); letter-spacing: -0.035em; line-height: 1.02; font-weight: 700; }
+  .sec p { margin: 0 0 1.6rem; color: var(--sc-ink-soft); max-width: 48ch; }
+  .sec ul { list-style: none; margin: 0 0 2rem; padding: 0; display: grid; gap: 0.9rem; }
+  .sec li { display: grid; grid-template-columns: 22px 1fr; gap: 0.8rem; }
+  .sec li svg { width: 20px; height: 20px; color: var(--sc-accent); margin-top: 0.15rem; }
+  .sec li b { display: block; font-weight: 600; }
+  .sec li span { color: var(--sc-ink-soft); font-size: 0.94rem; }
+  .vault { padding: 1.3rem; display: grid; gap: 0.9rem; }
+  .vault__row { display: flex; align-items: center; gap: 0.9rem; padding: 0.9rem 1rem; border-radius: 12px; background: #0d1117; border: 1px solid var(--k-line); }
+  .vault__row .ic { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: rgba(34,179,138,0.12); color: var(--k-up); flex: none; }
+  .vault__row .ic svg { width: 18px; height: 18px; }
+  .vault__row div { flex: 1; display: grid; line-height: 1.35; }
+  .vault__row div span { font-size: 0.84rem; color: var(--sc-ink-soft); }
+  .vault__title { display: flex; justify-content: space-between; align-items: center; padding: 0 0.2rem 0.3rem; }
+  .vault__title b { font-size: 1rem; }
+  .score { display: flex; align-items: center; gap: 0.6rem; font-size: 0.86rem; color: var(--sc-ink-soft); }
+  .score i { display: block; width: 120px; height: 6px; border-radius: 6px; background: var(--k-line); overflow: hidden; }
+  .score i::after { content: ""; display: block; width: 100%; height: 100%; background: var(--k-up); transform-origin: left; transform: scaleX(var(--s, 0.92)); }
+
+  /* ------------------------------------------------------------ pricing */
+  .plans { padding: 0 clamp(1.25rem, 5vw, 5rem) var(--sc-section); max-width: 88rem; margin: 0 auto; }
+  .plans__head { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.6rem; border-top: 1px solid var(--k-line); padding-top: var(--sc-section); }
+  .plans__head h2 { margin: 0; font-family: var(--sc-font-display); font-size: clamp(2rem, 1.4rem + 2.2vw, 3.2rem); letter-spacing: -0.035em; line-height: 1.02; font-weight: 700; }
+  .plans__list { display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 1rem; align-items: stretch; }
+  .plan { display: grid; gap: 0.9rem; align-content: start; padding: 1.6rem; border-radius: 18px; border: 1px solid var(--k-line); background: var(--sc-surface); }
+  .plan--hi { background: linear-gradient(180deg, rgba(255,138,61,0.1), rgba(255,138,61,0.02) 60%), var(--sc-surface); border-color: rgba(255,138,61,0.4); }
+  .plan h3 { margin: 0; font-size: 1.05rem; font-weight: 600; display: flex; gap: 0.6rem; align-items: center; }
+  .plan__price { font-family: var(--sc-font-display); font-weight: 700; font-size: 2.4rem; letter-spacing: -0.03em; line-height: 1; }
+  .plan__price small { font-size: 0.95rem; font-weight: 500; color: var(--sc-ink-soft); letter-spacing: 0; }
+  .plan p { margin: 0; color: var(--sc-ink-soft); font-size: 0.94rem; }
+  .plan .btn { margin-top: 0.4rem; }
+
+  /* -------------------------------------------------------------- close */
+  .close { padding: var(--sc-section) clamp(1.25rem, 5vw, 5rem); display: grid; justify-items: center; text-align: center; gap: 1.6rem; position: relative; overflow: hidden; }
+  .close h2 { margin: 0; font-family: var(--sc-font-display); font-size: clamp(2.2rem, 1.5rem + 3vw, 4.2rem); letter-spacing: -0.04em; line-height: 1; font-weight: 700; max-width: 18ch; }
+  .cmd { position: relative; width: min(640px, 100%); text-align: left; }
+  .cmd__box { display: flex; align-items: center; gap: 0.8rem; height: 68px; padding: 0 0.7rem 0 1.3rem; border-radius: 18px; background: #0d1117; border: 1px solid var(--k-line-strong); box-shadow: 0 30px 80px -30px rgba(255,138,61,0.35); transition: border-color 160ms, box-shadow 160ms; }
+  .cmd__box:focus-within { border-color: var(--sc-accent); box-shadow: 0 0 0 4px rgba(255,138,61,0.15), 0 30px 80px -30px rgba(255,138,61,0.45); }
+  .cmd__box svg { width: 22px; height: 22px; color: var(--sc-ink-soft); flex: none; }
+  .cmd__box input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; outline: none; font-size: 1.25rem; font-weight: 500; color: var(--sc-ink); }
+  .cmd__box input::placeholder { color: var(--k-faint); }
+  .cmd__sug { position: absolute; left: 0; right: 0; top: calc(100% + 8px); z-index: 5; padding: 0.4rem; border-radius: 14px; background: var(--k-raised); border: 1px solid var(--k-line-strong); box-shadow: var(--sc-e3); display: none; }
+  .cmd__sug[data-open] { display: block; }
+  .cmd__sug a { display: grid; grid-template-columns: auto 1fr auto; gap: 0.8rem; align-items: center; padding: 0.6rem 0.7rem; border-radius: 10px; text-decoration: none; }
+  .cmd__sug a:hover, .cmd__sug a[data-active] { background: rgba(152,163,182,0.1); }
+  .cmd__quick { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; }
+  .cmd__quick a { height: 32px; padding: 0 0.85rem; display: inline-flex; align-items: center; border-radius: 999px; border: 1px solid var(--k-line-strong); text-decoration: none; font-size: 0.86rem; font-weight: 600; color: var(--sc-ink-soft); transition: color 140ms, border-color 140ms; }
+  .cmd__quick a:hover { color: var(--sc-ink); border-color: var(--sc-ink-soft); }
+
+  @media (max-width: 980px) {
+    .hero__top { grid-template-columns: 1fr; }
+    .replay [data-sc-stage] { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; }
+    .log ol { display: none; }
+    .log__head { padding: 0.8rem 1rem; }
+    .log__now { display: block !important; padding: 0 1rem 0.9rem; }
+    .mk__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .sec { grid-template-columns: 1fr; }
+    .plans__list { grid-template-columns: 1fr; }
+    .tool { height: min(540px, 72vh); width: min(var(--w, 380px), 84vw); }
+  }
+  @media (max-width: 560px) {
+    .surface__hint { display: none; }
+    .replay__clock { right: 12px; top: auto; bottom: 34px; }
+  }
+</style>
+</head>
+<body data-page="home">
+<span data-sc-progress></span>
+<div data-k="bar"></div>
+<div data-k="tape"></div>
+
+<main id="top">
+
+  <!-- HERO: the product, already running -->
+  <section class="hero" aria-labelledby="h-hero">
+    <div class="hero__top">
+      <h1 id="h-hero">Read the market <em>as it moves.</em></h1>
+      <div class="hero__side">
+        <p>Kestrel is a charting terminal for people who make their own calls. Live charts, a screener for every market, alerts that fire on time, and paper trading to test an idea before it costs anything.</p>
+        <div class="hero__ctas">
+          <a class="btn btn--accent btn--lg" href="signup.html">Start free</a>
+          <a class="btn btn--lg" href="chart.html">Open the chart</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="surface" data-sc-in>
+      <div class="surface__bar" role="group" aria-label="Choose a symbol">
+        <span id="heroTabs" style="display:flex;gap:0.2rem"></span>
+        <span class="grow"></span>
+        <span class="demo-note">Simulated feed</span>
+      </div>
+      <div class="surface__chart">
+        <div class="surface__legend" id="heroLegend"></div>
+        <div id="heroChart" style="position:absolute;inset:0"></div>
+        <span class="surface__hint">Move across the chart to read any candle</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- PEAK: scroll is the tape -->
+  <section class="replay" data-sc-act="pin" data-sc-span="4.2" aria-labelledby="h-replay">
+    <div data-sc-stage>
+      <div class="replay__chart">
+        <div id="replayChart"></div>
+        <div class="replay__head"><b>NVDA · 2m · Session replay</b><span class="soft" style="font-size:0.84rem">Sample session. Scroll moves the clock.</span></div>
+        <div class="replay__clock"><span class="rec" aria-hidden="true"></span>Replay <span class="num" id="clock">09:30</span></div>
+      </div>
+      <aside class="log" aria-label="Session log">
+        <div class="log__head"><h2 id="h-replay">What Kestrel saw, as it happened</h2><p>Every line below is computed from the candles on the left.</p></div>
+        <ol id="log"></ol>
+        <p class="log__now" id="logNow" style="display:none;margin:0;font-size:0.92rem"></p>
+        <div class="log__prog"><i></i></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- RANGE: the toolkit on a rail -->
+  <section class="kit" data-sc-act="pan" data-sc-span="2.7" aria-labelledby="h-kit">
+    <div data-sc-stage>
+      <div class="rail" data-sc-pan="0.08">
+        <div class="rail__lead">
+          <h2 id="h-kit">Six tools. One screen.</h2>
+          <p>Everything below is running live in your browser on simulated data. The same code drives the full terminal.</p>
+          <a class="btn" href="chart.html" style="justify-self:start">Open the terminal</a>
+        </div>
+        <article class="tool" style="--w:440px">
+          <div class="tool__vis"><div class="c" id="tDraw"></div></div>
+          <div class="tool__txt"><h3>Draw what you see</h3><p>Trend lines, rays, rectangles and Fibonacci levels that stay pinned to time and price as you zoom.</p><a href="chart.html?s=BTCUSD">Try the drawing tools</a></div>
+        </article>
+        <article class="tool" style="--w:380px">
+          <div class="tool__vis"><div class="c" id="tInd"></div></div>
+          <div class="tool__txt"><h3>Stack indicators</h3><p>Moving averages, Bollinger Bands, VWAP, RSI, MACD and Stochastic, each in its own pane.</p><a href="chart.html?s=AAPL">Add an indicator</a></div>
+        </article>
+        <article class="tool" style="--w:360px">
+          <div class="tool__vis"><div class="mini-tbl" id="tScan"></div></div>
+          <div class="tool__txt"><h3>Scan every market</h3><p>Sort stocks, crypto, forex and futures by move, volume or market cap. The list re-ranks each tick.</p><a href="markets.html">Open the screener</a></div>
+        </article>
+        <article class="tool" style="--w:420px">
+          <div class="tool__vis"><div class="c" id="tAlert"></div><div class="mini-alerts" id="tAlertList"></div></div>
+          <div class="tool__txt"><h3>Alerts that fire on time</h3><p>Set a level, pick crosses above or below, and get notified the moment price gets there.</p><a href="chart.html?s=ETHUSD">Set an alert</a></div>
+        </article>
+        <article class="tool" style="--w:340px">
+          <div class="tool__vis"><div class="pnl" id="tPnl"></div></div>
+          <div class="tool__txt"><h3>Paper trade first</h3><p>Every account starts with $100,000 of practice money. Positions, P&amp;L and fills sit right under the chart.</p><a href="chart.html?s=BTCUSD">Place a paper trade</a></div>
+        </article>
+        <article class="tool" style="--w:460px">
+          <div class="tool__vis"><div class="c" id="tHeat" style="inset:10px"></div></div>
+          <div class="tool__txt"><h3>See the whole market</h3><p>A heatmap sized by market cap and coloured by today's move. Click a tile to open its chart.</p><a href="markets.html#heatmap">Open the heatmap</a></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- MARKETS -->
+  <section class="mk" aria-labelledby="h-mk">
+    <div class="mk__head">
+      <h2 id="h-mk">Stocks, crypto, forex and futures in one place.</h2>
+      <a class="btn" href="markets.html">See all markets</a>
+    </div>
+    <div class="mk__grid" id="mkGrid" data-sc-in data-sc-stagger="50"></div>
+  </section>
+
+  <!-- SECURITY -->
+  <section class="sec" aria-labelledby="h-sec">
+    <div data-sc-in>
+      <h2 id="h-sec">Locked down from the first sign-in.</h2>
+      <p>Charts are only useful if you trust the place they live. Kestrel treats your watchlists, alerts and practice trades as private by default.</p>
+      <ul>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><div><b>Two-step sign-in</b><span>Authenticator codes on every new device, with one-time recovery codes you can download.</span></div></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><div><b>Session control</b><span>See every device that is signed in and end any of them with one click.</span></div></li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg><div><b>Encrypted in transit and at rest</b><span>Modern TLS on every request. Stored data is encrypted on disk.</span></div></li>
+      </ul>
+      <a class="btn" href="security.html">How we protect your account</a>
+    </div>
+    <div class="panel vault" data-sc-reveal="left" data-sc-reveal-at="0.1 0.5" aria-label="Example security status">
+      <div class="vault__title"><b>Security status</b><span class="score">Strong <i style="--s:0.92"></i></span></div>
+      <div class="vault__row"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><div><b>Two-step sign-in</b><span>Authenticator app</span></div><span class="chip chip--up">On</span></div>
+      <div class="vault__row"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h10M4 17h7"/></svg></span><div><b>Recovery codes</b><span>Downloaded, 10 unused</span></div><span class="chip chip--up">Ready</span></div>
+      <div class="vault__row"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span><div><b>Active sessions</b><span>This browser and 1 phone</span></div><a class="btn btn--sm" href="security.html#center">Review</a></div>
+      <div class="vault__row"><span class="ic" style="background:rgba(255,138,61,0.12);color:var(--sc-accent)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/></svg></span><div><b>New sign-in alerts</b><span>Email when a new device signs in</span></div><span class="chip chip--accent">On</span></div>
+    </div>
+  </section>
+
+  <!-- PLANS -->
+  <section class="plans" aria-labelledby="h-plans">
+    <div class="plans__head"><h2 id="h-plans">Start free. Upgrade when the chart asks for more.</h2><a class="btn" href="pricing.html">Compare plans</a></div>
+    <div class="plans__list" data-sc-in data-sc-stagger="80">
+      <div class="plan"><h3>Basic</h3><div class="plan__price">$0</div><p>One chart, two indicators, five alerts and the full screener.</p><a class="btn" href="signup.html">Start free</a></div>
+      <div class="plan plan--hi"><h3>Pro <span class="chip chip--accent">Most picked</span></h3><div class="plan__price">$14.95<small> / month</small></div><p>Four charts per layout, ten indicators each, 100 alerts and intraday replay.</p><a class="btn btn--accent" href="signup.html?plan=pro">Start free</a></div>
+      <div class="plan"><h3>Premium</h3><div class="plan__price">$39.95<small> / month</small></div><p>Eight charts per layout, unlimited indicators, 400 alerts and second-based intervals.</p><a class="btn" href="signup.html?plan=premium">Start free</a></div>
+    </div>
+  </section>
+
+  <!-- CLOSE: an actual input -->
+  <section class="close" aria-labelledby="h-close">
+    <h2 id="h-close">Which chart do you want to open first?</h2>
+    <form class="cmd" id="cmd" role="search" autocomplete="off">
+      <label class="cmd__box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <span class="visually-hidden">Symbol</span>
+        <input id="cmdIn" placeholder="Type a ticker, like NVDA or BTC" spellcheck="false" aria-autocomplete="list" aria-controls="cmdSug">
+        <button class="btn btn--accent" type="submit">Open chart</button>
+      </label>
+      <div class="cmd__sug" id="cmdSug" role="listbox"></div>
+    </form>
+    <div class="cmd__quick"><a href="chart.html?s=SPX">S&amp;P 500</a><a href="chart.html?s=BTCUSD">Bitcoin</a><a href="chart.html?s=NVDA">NVIDIA</a><a href="chart.html?s=EURUSD">EUR/USD</a><a href="chart.html?s=GOLD">Gold</a></div>
+  </section>
+</main>
+
+<div data-k="foot"></div>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/chart.js"></script>
+<script src="assets/js/heatmap.js"></script>
+<script src="assets/js/site.js"></script>
+<script src="assets/scrollcraft.js"></script>
+<script>
+(function () {
+  'use strict';
+  var D = KData, K = Kestrel;
+  var $ = function (s) { return document.querySelector(s); };
+  var THEME_PANEL = { bg: '#0c0f14' };
+
+  /* ------------------------------------------------------------ hero */
+  var heroSyms = ['BTCUSD', 'NVDA', 'SPX', 'EURUSD', 'GOLD'];
+  var heroSym = 'BTCUSD';
+  var hero = new KChart($('#heroChart'), { panZoom: false, theme: THEME_PANEL, overlays: [{ type: 'ema', n: 21, color: '#ffb547' }, { type: 'bb', n: 20, k: 2, color: '#5aa9ff' }],
+    onCrosshair: function (c) { heroLegend(c && c.raw); } });
+  function heroTabs() {
+    $('#heroTabs').innerHTML = heroSyms.map(function (s) {
+      var q = D.quote(s);
+      return '<button class="stab" type="button" data-s="' + s + '" aria-pressed="' + (s === heroSym) + '">' + s + ' <span class="num ' + (q.chp >= 0 ? 'up' : 'down') + '">' + D.fmtPct(q.chp) + '</span></button>';
+    }).join('');
+  }
+  function heroLoad() {
+    var q = D.quote(heroSym);
+    hero.setData(D.series(heroSym, '1H', 220, q.last), { decimals: D.decimals(q.meta.p) });
+    hero.fit(innerWidth < 700 ? 60 : 150);
+    heroTabs(); heroLegend();
+  }
+  function heroLegend(b) {
+    var q = D.quote(heroSym), m = q.meta;
+    var html = '<b>' + m.n + '</b><span class="soft">1H · ' + m.x + '</span>';
+    if (b) {
+      var f = function (v) { return D.fmt(v, heroSym); };
+      html += '<span class="num soft">O ' + f(b.o) + '  H ' + f(b.h) + '  L ' + f(b.l) + '  C <span class="' + (b.c >= b.o ? 'up' : 'down') + '">' + f(b.c) + '</span></span>';
+    } else {
+      html += '<span class="surface__px num">' + D.fmt(q.last, heroSym) + '</span><span class="num ' + (q.chp >= 0 ? 'up' : 'down') + '">' + D.fmtCh(q.ch, heroSym) + ' (' + D.fmtPct(q.chp) + ')</span>';
+    }
+    $('#heroLegend').innerHTML = html;
+  }
+  $('#heroTabs').addEventListener('click', function (e) { var b = e.target.closest('[data-s]'); if (b) { heroSym = b.getAttribute('data-s'); heroLoad(); } });
+  heroLoad();
+
+  /* ---------------------------------------------------------- replay */
+  // A scripted sample session, generated from a seeded walk so it is the same
+  // on every visit: drift lower, build a base on support, break out on volume,
+  // trend to target. Every annotation is computed from these bars.
+  var R = (function () {
+    var r = D.rng(42), bars = [], p = 141.2, t0 = new Date(); t0.setHours(9, 30, 0, 0);
+    var plan = [[22, -0.0011, 0.0018, 1], [46, 0.00002, 0.0016, 0.8], [5, 0.0042, 0.0024, 2.8], [42, 0.0009, 0.0021, 1.2], [20, -0.0002, 0.0018, 0.9]];
+    var i = 0;
+    plan.forEach(function (seg) {
+      for (var k = 0; k < seg[0]; k++, i++) {
+        var o = p, ret = seg[1] + D.gauss(r) * seg[2];
+        if (seg === plan[1]) ret += (138.3 - p) / p * 0.18; // mean revert inside the base
+        var c = o * Math.exp(ret);
+        var h = Math.max(o, c) * (1 + r() * seg[2] * 0.8), l = Math.min(o, c) * (1 - r() * seg[2] * 0.8);
+        if (seg === plan[1]) {
+          if (l < 137.35) l = 137.35 + r() * 0.12;   // support holds
+          c = Math.min(Math.max(c, 137.5), 139.1); h = Math.min(Math.max(h, o, c), 139.35 - r() * 0.08); l = Math.min(l, o, c);
+        }
+        bars.push({ t: Math.floor(t0.getTime() / 1000) + i * 120, o: o, h: h, l: l, c: c, v: 4e5 * seg[3] * Math.exp(D.gauss(r) * 0.3) });
+        p = c;
+      }
+    });
+    var baseA = 22, baseB = 68;
+    var sup = Infinity, res = -Infinity;
+    for (i = baseA; i < baseB; i++) { sup = Math.min(sup, bars[i].l); res = Math.max(res, bars[i].h); }
+    var tests = [], last = -10;
+    for (i = baseA; i < baseB; i++) if (bars[i].l - sup < 0.18 && i - last > 6) { tests.push(i); last = i; }
+    var brk = baseB; while (brk < bars.length - 30 && bars[brk].c <= res) brk++;
+    var avg = 0; for (i = brk - 20; i < brk; i++) avg += bars[i].v; avg /= 20;
+    var volX = bars[brk].v / avg;
+    var target = res + (res - sup) * 1.6;
+    var tgt = brk; while (tgt < bars.length && bars[tgt].h < target) tgt++;
+    if (tgt >= bars.length) tgt = bars.length - 25;
+    var peakHi = 0; bars.forEach(function (b) { peakHi = Math.max(peakHi, b.h); });
+    var lo = Infinity; bars.forEach(function (b) { lo = Math.min(lo, b.l); });
+    return { bars: bars, sup: sup, res: res, tests: tests, brk: brk, volX: volX, target: target, tgt: tgt, range: [lo - (peakHi - lo) * 0.12, peakHi + (peakHi - lo) * 0.08] };
+  })();
+  var hhmm = function (t) { var d = new Date(t * 1000); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); };
+  var f2 = function (v) { return v.toFixed(2); };
+  var EV = [
+    { i: 8, title: 'Downtrend from the open', text: 'Price is below its 21 EMA. No reason to buy yet.' },
+    { i: R.tests[1] || 34, title: 'Support at ' + f2(R.sup) + ' tested twice', text: 'Buyers defended the same level. Kestrel marked it.' },
+    { i: R.tests[2] || 52, title: 'Alert armed above ' + f2(R.res), text: 'The top of the range. Notify when price closes over it.' },
+    { i: R.brk, title: 'Alert fired at ' + hhmm(R.bars[R.brk].t), text: 'Closed at ' + f2(R.bars[R.brk].c) + ' on ' + R.volX.toFixed(1) + '× the average volume.' },
+    { i: R.tgt, title: 'Measured target reached', text: f2(R.target) + ' hit, ' + ((R.target / R.bars[R.brk].c - 1) * 100).toFixed(1) + '% above the breakout close.' }
+  ];
+  $('#log').innerHTML = EV.map(function (e) { return '<li><time>' + hhmm(R.bars[Math.min(e.i, R.bars.length - 1)].t) + '</time><div><strong>' + e.title + '</strong><span>' + e.text + '</span></div></li>'; }).join('');
+  var logItems = document.querySelectorAll('#log li');
+
+  var replay = new KChart($('#replayChart'), {
+    interactive: false, panZoom: false, theme: THEME_PANEL, rightPad: 10,
+    overlays: [{ type: 'ema', n: 21, color: '#ffb547' }],
+    onDraw: function (ctx, c) {
+      var n = c.reveal, L = c.L, T = c.theme;
+      ctx.font = '600 12px Inter, system-ui, sans-serif'; ctx.textBaseline = 'middle';
+      function tag(x, y, text, bg, fg) {
+        var w = ctx.measureText(text).width + 16;
+        ctx.fillStyle = bg; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y - 11, w, 22, 5) : ctx.rect(x, y - 11, w, 22); ctx.fill();
+        ctx.fillStyle = fg; ctx.textAlign = 'left'; ctx.fillText(text, x + 8, y);
+      }
+      // support
+      if (n > EV[1].i) {
+        var ys = c.yOf(R.sup), x0 = c.xOf(22);
+        ctx.strokeStyle = '#22b38a'; ctx.lineWidth = 1.5; ctx.setLineDash([]);
+        ctx.beginPath(); ctx.moveTo(x0, ys); ctx.lineTo(c.xOf(Math.min(n, R.brk + 6)), ys); ctx.stroke();
+        R.tests.forEach(function (ti) { if (ti < n) { ctx.fillStyle = '#22b38a'; ctx.beginPath(); ctx.arc(c.xOf(ti), c.yOf(R.bars[ti].l), 4, 0, 7); ctx.fill(); } });
+        tag(x0, ys + 18, 'Support ' + f2(R.sup), 'rgba(34,179,138,0.18)', '#5fe0b8');
+      }
+      // alert
+      if (n > EV[2].i) {
+        var ya = c.yOf(R.res), fired = n > R.brk;
+        ctx.strokeStyle = '#ff8a3d'; ctx.lineWidth = 1.2; ctx.setLineDash([6, 4]);
+        ctx.beginPath(); ctx.moveTo(c.xOf(EV[2].i - 30), ya); ctx.lineTo(L.plotW, ya); ctx.stroke(); ctx.setLineDash([]);
+        tag(c.xOf(EV[2].i - 30), ya - 18, fired ? 'Alert fired' : 'Alert: close above ' + f2(R.res), fired ? '#ff8a3d' : 'rgba(255,138,61,0.18)', fired ? '#1b0e05' : '#ffb27f');
+      }
+      // breakout volume
+      if (n > R.brk) {
+        var bx = c.xOf(R.brk), bw = c.barW * 3;
+        ctx.fillStyle = 'rgba(255,138,61,0.12)'; ctx.fillRect(bx - bw / 2, 0, bw, L.mainH);
+        tag(bx + bw / 2 + 6, L.mainH - 40, R.volX.toFixed(1) + '× avg volume', 'rgba(255,138,61,0.18)', '#ffb27f');
+      }
+      // target
+      if (n > R.brk + 4) {
+        var xa = c.xOf(R.brk), xb = c.xOf(Math.min(n - 1, R.tgt)), yb = c.yOf(R.bars[R.brk].c), yt = c.yOf(R.target);
+        ctx.fillStyle = 'rgba(34,179,138,0.08)'; ctx.fillRect(xa, yt, Math.max(0, xb - xa), yb - yt);
+        ctx.strokeStyle = 'rgba(34,179,138,0.6)'; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(xa, yt); ctx.lineTo(L.plotW, yt); ctx.stroke(); ctx.setLineDash([]);
+        tag(xa, yt - 18, (n > R.tgt ? 'Target hit ' : 'Target ') + f2(R.target), n > R.tgt ? '#22b38a' : 'rgba(34,179,138,0.18)', n > R.tgt ? '#04130e' : '#5fe0b8');
+      }
+    }
+  });
+  replay.setData(R.bars, { decimals: 2 });
+  replay.yFixed = R.range;
+  var replayAct = document.querySelector('.replay');
+  function sizeReplay() { replay.fit(R.bars.length); }
+  new ResizeObserver(sizeReplay).observe($('#replayChart'));
+  var lastN = -1;
+  function replayTick() {
+    var p = parseFloat(replayAct.style.getPropertyValue('--sc-p'));
+    if (isNaN(p)) {
+      var r = replayAct.getBoundingClientRect();
+      p = Math.max(0, Math.min(1, -r.top / Math.max(1, r.height - innerHeight)));
+    }
+    var n = Math.max(14, Math.min(R.bars.length, Math.round(14 + p * 1.08 * (R.bars.length - 14))));
+    if (n !== lastN) {
+      lastN = n; replay.setReveal(n);
+      $('#clock').textContent = hhmm(R.bars[n - 1].t);
+      var now = -1;
+      logItems.forEach(function (li, k) { var on = n > EV[k].i; li.toggleAttribute('data-on', on); if (on) now = k; li.removeAttribute('data-now'); });
+      if (now >= 0) { logItems[now].setAttribute('data-now', ''); $('#logNow').innerHTML = '<b>' + EV[now].title + '.</b> <span class="soft">' + EV[now].text + '</span>'; }
+      else $('#logNow').innerHTML = '<span class="soft">Scroll to play the session.</span>';
+    }
+    requestAnimationFrame(replayTick);
+  }
+  requestAnimationFrame(replayTick);
+
+  /* ----------------------------------------------------- toolkit rail */
+  var tDraw = new KChart($('#tDraw'), { panZoom: false, axes: false, volume: false, theme: THEME_PANEL, rightPad: 3, lastLine: false });
+  var db = D.series('BTCUSD', '4H', 90, D.quote('BTCUSD').last);
+  tDraw.setData(db); tDraw.fit(90);
+  (function () {
+    var lo = 0, hi = 0;
+    db.forEach(function (b, i) { if (b.l < db[lo].l) lo = i; if (b.h > db[hi].h) hi = i; });
+    var a = Math.min(lo, hi), b = Math.max(lo, hi);
+    tDraw.setDrawings([
+      { type: 'fib', a: { t: db[a].t, p: a === lo ? db[lo].l : db[hi].h }, b: { t: db[b].t, p: b === hi ? db[hi].h : db[lo].l } },
+      { type: 'trend', a: { t: db[5].t, p: db[5].l }, b: { t: db[60].t, p: db[60].l }, color: '#ffb547' }
+    ]);
+  })();
+  var tInd = new KChart($('#tInd'), { panZoom: false, axes: false, theme: THEME_PANEL, rightPad: 2, volume: false, lastLine: false,
+    overlays: [{ type: 'ema', n: 9, color: '#ffb547' }, { type: 'sma', n: 30, color: '#c38bff' }], panes: [{ type: 'rsi', n: 14 }] });
+  tInd.setData(D.series('AAPL', '1D', 120, D.quote('AAPL').last)); tInd.fit(120);
+
+  var tAlert = new KChart($('#tAlert'), { panZoom: false, axes: false, volume: false, theme: THEME_PANEL, rightPad: 4, type: 'area' });
+  var eb = D.series('ETHUSD', '1H', 100, D.quote('ETHUSD').last);
+  tAlert.setData(eb); tAlert.fit(100);
+  var ehi = Math.max.apply(null, eb.map(function (b) { return b.c; })), elo = Math.min.apply(null, eb.map(function (b) { return b.c; }));
+  tAlert.setLines([{ price: ehi * 0.998, color: '#ff8a3d' }, { price: elo * 1.004, color: '#5aa9ff' }]);
+  $('#tAlertList').innerHTML =
+    '<div><span>ETH crosses above <b class="num">' + D.fmt(ehi * 0.998, 'ETHUSD') + '</b></span><span class="chip chip--accent">Armed</span></div>' +
+    '<div><span>ETH crosses below <b class="num">' + D.fmt(elo * 1.004, 'ETHUSD') + '</b></span><span class="chip">Armed</span></div>';
+
+  var stocks = D.SYMBOLS.filter(function (s) { return s.t === 'stock'; });
+  function scan() {
+    var rows = stocks.map(function (s) { return D.quote(s.s); }).sort(function (a, b) { return Math.abs(b.chp) - Math.abs(a.chp); }).slice(0, 8);
+    $('#tScan').innerHTML = '<div class="faint" style="font-size:0.76rem"><span>Biggest movers</span><span>Last</span><span>Chg%</span></div>' +
+      rows.map(function (q) { return '<div><span><b>' + q.sym + '</b></span><span class="num">' + D.fmt(q.last, q.sym) + '</span><span class="num ' + (q.chp >= 0 ? 'up' : 'down') + '">' + D.fmtPct(q.chp) + '</span></div>'; }).join('');
+  }
+  var pos = { sym: 'BTCUSD', qty: 0.5, entry: D.quote('BTCUSD').open };
+  function pnl() {
+    var q = D.quote(pos.sym), v = (q.last - pos.entry) * pos.qty;
+    $('#tPnl').innerHTML = '<span class="chip chip--up">Long 0.5 BTC</span><div class="pnl__big num ' + (v >= 0 ? 'up' : 'down') + '">' + (v >= 0 ? '+$' : '-$') + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</div>' +
+      '<dl><dt>Entry</dt><dd>' + D.fmt(pos.entry, pos.sym) + '</dd><dt>Last</dt><dd>' + D.fmt(q.last, pos.sym) + '</dd><dt>Return</dt><dd class="' + (v >= 0 ? 'up' : 'down') + '">' + D.fmtPct((q.last / pos.entry - 1) * 100) + '</dd></dl>';
+  }
+  function heat() {
+    KHeat.render($('#tHeat'), stocks.map(function (s) { var q = D.quote(s.s); return { key: s.s, label: s.s, value: s.cap, chp: q.chp }; }), { href: function (it) { return 'chart.html?s=' + it.key; } });
+  }
+
+  /* ----------------------------------------------------------- markets */
+  var mkSyms = ['SPX', 'NDX', 'BTCUSD', 'ETHUSD', 'AAPL', 'NVDA', 'EURUSD', 'GOLD'];
+  $('#mkGrid').innerHTML = mkSyms.map(function (s) {
+    var m = D.BY[s];
+    return '<a class="mcard" href="chart.html?s=' + encodeURIComponent(s) + '"><div class="mcard__top"><span class="sym">' + K.logo(m) + '<b>' + s + '</b></span><span class="num" data-mc="' + s + '"></span></div>' +
+      '<span class="mcard__name">' + K.esc(m.n) + '</span><div class="mcard__px" data-mp="' + s + '"></div><canvas data-sp="' + s + '"></canvas></a>';
+  }).join('');
+  var sparks = {};
+  mkSyms.forEach(function (s) { sparks[s] = D.series(s, '1H', 48, D.quote(s).last).map(function (b) { return b.c; }); });
+  function drawSparks() {
+    mkSyms.forEach(function (s) {
+      var q = D.quote(s);
+      sparks[s][sparks[s].length - 1] = q.last;
+      KChart.spark(document.querySelector('[data-sp="' + s + '"]'), sparks[s], q.chp >= 0 ? '#22b38a' : '#ef4f5f', true);
+    });
+  }
+  function mk() {
+    mkSyms.forEach(function (s) {
+      var q = D.quote(s);
+      document.querySelector('[data-mp="' + s + '"]').textContent = D.fmt(q.last, s);
+      var c = document.querySelector('[data-mc="' + s + '"]'); c.textContent = D.fmtPct(q.chp); c.className = 'num ' + (q.chp >= 0 ? 'up' : 'down');
+    });
+  }
+
+  /* ------------------------------------------------------------ close */
+  var inp = $('#cmdIn'), sug = $('#cmdSug'), act = 0, matches = [];
+  function suggest() {
+    var q = inp.value.trim().toLowerCase();
+    if (!q) { sug.removeAttribute('data-open'); matches = []; return; }
+    matches = D.SYMBOLS.filter(function (s) { return s.s.toLowerCase().indexOf(q) === 0 || s.n.toLowerCase().indexOf(q) >= 0; }).slice(0, 6);
+    act = 0;
+    sug.innerHTML = matches.map(function (s, i) {
+      var qq = D.quote(s.s);
+      return '<a role="option" href="chart.html?s=' + encodeURIComponent(s.s) + '"' + (i === act ? ' data-active' : '') + '><span class="sym">' + K.logo(s) + '<b>' + s.s + '</b></span><span class="soft" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + K.esc(s.n) + '</span><span class="num ' + (qq.chp >= 0 ? 'up' : 'down') + '">' + D.fmtPct(qq.chp) + '</span></a>';
+    }).join('') || '<p class="soft" style="margin:0;padding:0.8rem">No match. Try AAPL, ETH or GOLD.</p>';
+    sug.setAttribute('data-open', '');
+  }
+  inp.addEventListener('input', suggest);
+  inp.addEventListener('keydown', function (e) {
+    var rows = sug.querySelectorAll('a');
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault(); act = Math.max(0, Math.min(rows.length - 1, act + (e.key === 'ArrowDown' ? 1 : -1)));
+      rows.forEach(function (r, i) { r.toggleAttribute('data-active', i === act); });
+    } else if (e.key === 'Escape') sug.removeAttribute('data-open');
+  });
+  $('#cmd').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var v = inp.value.trim().toUpperCase();
+    var s = matches[act] ? matches[act].s : (D.BY[v] ? v : null);
+    if (!s) { inp.setAttribute('aria-invalid', 'true'); K.toast('Symbol not found', 'Try a ticker such as NVDA, BTC or EURUSD.', 'down'); return; }
+    location.href = 'chart.html?s=' + encodeURIComponent(s);
+  });
+  document.addEventListener('click', function (e) { if (!e.target.closest('#cmd')) sug.removeAttribute('data-open'); });
+
+  /* ------------------------------------------------------------- live */
+  var tick = 0;
+  D.onTick(function () {
+    var q = D.quote(heroSym);
+    hero.updateLast(q.last);
+    if (!hero.cross) heroLegend();
+    tick++;
+    if (tick % 3 === 0) heroTabs();
+    scan(); pnl(); mk();
+    if (tick % 4 === 0) { drawSparks(); heat(); }
+  });
+  scan(); pnl(); mk();
+  requestAnimationFrame(function () { drawSparks(); heat(); });
+  addEventListener('resize', function () { drawSparks(); heat(); });
+
+  ScrollCraft.mount(document.body);
+})();
+</script>
+</body>
+</html>

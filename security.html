@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Security · Kestrel</title>
+<meta name="description" content="How Kestrel protects your account: two-step sign-in, session control, encryption and responsible disclosure. Manage it all in the security center.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%23ff8a3d'/><path d='M7.5 22.5 13 15l4 4.2 7.5-10' fill='none' stroke='%231b0e05' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<link rel="stylesheet" href="assets/scrollcraft.css">
+<link rel="stylesheet" href="assets/css/site.css">
+<style>
+  .shead { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 3rem; align-items: end; margin-bottom: clamp(2.5rem, 5vw, 4rem); }
+  .shead h1 { margin: 0; font-family: var(--sc-font-display); font-weight: 700; font-size: clamp(2.4rem, 1.6rem + 3vw, 4.2rem); letter-spacing: -0.04em; line-height: 1; }
+  .shead p { margin: 0 0 1.2rem; color: var(--sc-ink-soft); font-size: 1.05rem; }
+  .practices { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1rem; }
+  .pr { grid-column: span 2; padding: 1.5rem; border-radius: 18px; background: var(--sc-surface); border: 1px solid var(--k-line); display: grid; gap: 0.6rem; align-content: start; }
+  .pr--big { grid-column: span 3; }
+  .pr svg { width: 26px; height: 26px; color: var(--sc-accent); }
+  .pr h2 { margin: 0.3rem 0 0; font-size: 1.1rem; font-weight: 600; }
+  .pr p { margin: 0; color: var(--sc-ink-soft); font-size: 0.94rem; }
+  .pr ul { margin: 0.3rem 0 0; padding-left: 1.1rem; color: var(--sc-ink-soft); font-size: 0.92rem; display: grid; gap: 0.3rem; }
+
+  .center { margin-top: clamp(4rem, 8vw, 6rem); scroll-margin-top: 80px; }
+  .center__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 1rem; margin-bottom: 1.4rem; }
+  .center__head h2, .disc h2 { margin: 0; font-family: var(--sc-font-display); font-size: clamp(1.8rem, 1.3rem + 1.6vw, 2.6rem); letter-spacing: -0.03em; }
+  .center__head p { margin: 0.4rem 0 0; color: var(--sc-ink-soft); }
+  .score { display: flex; align-items: center; gap: 0.8rem; padding: 0.7rem 1rem; border-radius: 12px; background: var(--sc-surface); border: 1px solid var(--k-line); }
+  .score__ring { --v: 0; width: 46px; height: 46px; border-radius: 50%; background: conic-gradient(var(--c, var(--k-up)) calc(var(--v) * 1%), var(--k-line-strong) 0); display: grid; place-items: center; }
+  .score__ring::after { content: attr(data-v); width: 36px; height: 36px; border-radius: 50%; background: var(--sc-surface); display: grid; place-items: center; font-size: 0.8rem; font-weight: 700; }
+  .score b { display: block; }
+  .score span { font-size: 0.82rem; color: var(--sc-ink-soft); }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; }
+  .card { padding: 1.4rem; border-radius: 18px; background: var(--sc-surface); border: 1px solid var(--k-line); display: grid; gap: 1rem; align-content: start; }
+  .card__h { display: flex; justify-content: space-between; align-items: start; gap: 1rem; }
+  .card__h h3 { margin: 0; font-size: 1.08rem; font-weight: 600; }
+  .card__h p { margin: 0.25rem 0 0; font-size: 0.9rem; color: var(--sc-ink-soft); }
+  .card--wide { grid-column: 1 / -1; }
+  .secret { display: flex; flex-wrap: wrap; gap: 0.4rem; font: 600 1rem/1 var(--sc-font-text); letter-spacing: 0.06em; }
+  .secret span { padding: 0.45rem 0.55rem; border-radius: 8px; background: #0d1117; border: 1px solid var(--k-line); font-variant-numeric: tabular-nums; }
+  .steps { margin: 0; padding-left: 1.2rem; color: var(--sc-ink-soft); font-size: 0.92rem; display: grid; gap: 0.4rem; }
+  .codes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.4rem 1rem; padding: 1rem; border-radius: 12px; background: #0d1117; border: 1px solid var(--k-line); font-variant-numeric: tabular-nums; font-weight: 600; letter-spacing: 0.04em; }
+  .row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+  .sess { display: grid; grid-template-columns: 40px 1fr auto; gap: 0.9rem; align-items: center; padding: 0.85rem 0; border-top: 1px solid var(--k-line); }
+  .sess:first-child { border-top: 0; }
+  .sess .ic { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: #0d1117; border: 1px solid var(--k-line); color: var(--sc-ink-soft); }
+  .sess .ic svg { width: 20px; height: 20px; }
+  .sess b { display: block; font-weight: 600; font-size: 0.95rem; }
+  .sess span { font-size: 0.84rem; color: var(--sc-ink-soft); }
+  .disc { margin-top: clamp(4rem, 8vw, 6rem); scroll-margin-top: 80px; display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 3rem; }
+  .disc p, .disc li { color: var(--sc-ink-soft); }
+  .disc ol { padding-left: 1.2rem; display: grid; gap: 0.7rem; margin: 0; }
+  .disc li b { color: var(--sc-ink); }
+  .callout { padding: 1.2rem 1.3rem; border-radius: 14px; border: 1px solid rgba(255,138,61,0.35); background: rgba(255,138,61,0.06); margin-top: 1.2rem; }
+  .callout p { margin: 0; color: var(--sc-ink); }
+  .toggle { position: relative; width: 44px; height: 26px; border-radius: 99px; background: #232a36; border: 0; cursor: pointer; flex: none; transition: background-color 160ms; }
+  .toggle::after { content: ""; position: absolute; top: 4px; left: 4px; width: 18px; height: 18px; border-radius: 50%; background: var(--sc-ink-soft); transition: transform 180ms var(--sc-ease-out), background-color 160ms; }
+  .toggle[aria-checked="true"] { background: rgba(34,179,138,0.4); }
+  .toggle[aria-checked="true"]::after { transform: translateX(18px); background: var(--k-up); }
+  .pref { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.7rem 0; border-top: 1px solid var(--k-line); }
+  .pref:first-of-type { border-top: 0; }
+  .pref b { display: block; font-weight: 600; font-size: 0.95rem; }
+  .pref span { font-size: 0.85rem; color: var(--sc-ink-soft); }
+  @media (max-width: 900px) { .shead, .grid2, .disc { grid-template-columns: 1fr; } .pr, .pr--big { grid-column: 1 / -1; } }
+</style>
+</head>
+<body data-page="security">
+<div data-k="bar"></div>
+
+<main class="page">
+  <header class="shead">
+    <h1>Security that stays out of your way until it matters.</h1>
+    <div>
+      <p>Your watchlists, alerts, drawings and practice trades belong to you. This page explains how Kestrel protects them, and the security center below lets you check and change every setting yourself.</p>
+      <a class="btn btn--accent" href="#center">Open the security center</a>
+    </div>
+  </header>
+
+  <section class="practices" aria-label="Security practices">
+    <article class="pr pr--big">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+      <h2>Account protection</h2>
+      <p>Passwords are checked against common and repeated patterns before they are accepted, and never stored in plain text.</p>
+      <ul><li>Two-step sign-in with any standard authenticator app</li><li>Ten single-use recovery codes</li><li>Rate limits and lockouts on repeated failed sign-ins</li></ul>
+    </article>
+    <article class="pr pr--big">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>
+      <h2>Encryption</h2>
+      <p>Every request travels over modern TLS. Stored account data is encrypted on disk, and backups are encrypted with separate keys.</p>
+      <ul><li>HSTS on every domain</li><li>Encrypted backups, tested by restoring them</li><li>Secrets kept out of source code</li></ul>
+    </article>
+    <article class="pr">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+      <h2>Session control</h2>
+      <p>See where you are signed in and end any session instantly. New devices trigger an email.</p>
+    </article>
+    <article class="pr">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>
+      <h2>Monitoring</h2>
+      <p>Unusual sign-in patterns and API use are flagged automatically and reviewed by a person.</p>
+    </article>
+    <article class="pr">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M4.5 4.5l15 15"/></svg>
+      <h2>Privacy</h2>
+      <p>Your watchlists and trades are never sold. Analytics are aggregated and stripped of anything that identifies you.</p>
+    </article>
+  </section>
+
+  <!-- SECURITY CENTER -->
+  <section class="center" id="center" aria-labelledby="h-center">
+    <div class="center__head">
+      <div><h2 id="h-center">Security center</h2><p id="who">Settings are saved on this device in the demo build.</p></div>
+      <div class="score" aria-live="polite"><div class="score__ring" id="ring" data-v="0"></div><div><b id="scoreLbl">Checking</b><span id="scoreTip"></span></div></div>
+    </div>
+
+    <div class="grid2">
+      <!-- 2FA -->
+      <div class="card" id="tfaCard">
+        <div class="card__h"><div><h3>Two-step sign-in</h3><p>Ask for a 6-digit code from an authenticator app when you sign in on a new device.</p></div><span class="chip" id="tfaChip">Off</span></div>
+        <div id="tfaBody"></div>
+      </div>
+
+      <!-- Password -->
+      <form class="card" id="pwForm" novalidate>
+        <div class="card__h"><div><h3>Password</h3><p>Use at least 12 characters. Longer beats complicated.</p></div></div>
+        <div class="field"><label for="pwCur">Current password</label><input class="input" id="pwCur" type="password" autocomplete="current-password"></div>
+        <div class="field"><label for="pwNew">New password</label><div class="pw"><input class="input" id="pwNew" type="password" autocomplete="new-password"><button class="icon-btn" type="button" data-show="pwNew" aria-label="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+          <div class="meter" id="pwMeter" data-s="0"><i></i><i></i><i></i><i></i><span></span></div></div>
+        <div class="field"><label for="pwConf">Confirm new password</label><input class="input" id="pwConf" type="password" autocomplete="new-password"><span class="field__err" id="pwErr"></span></div>
+        <button class="btn btn--accent" type="submit" style="justify-self:start">Update password</button>
+      </form>
+
+      <!-- Recovery -->
+      <div class="card">
+        <div class="card__h"><div><h3>Recovery codes</h3><p>If you lose your phone, each code signs you in once. Keep them somewhere offline.</p></div><span class="chip" id="rcChip">None</span></div>
+        <div id="rcBody"></div>
+        <div class="row"><button class="btn" type="button" id="rcGen">Generate new codes</button><button class="btn btn--ghost" type="button" id="rcDl" disabled>Download .txt</button><button class="btn btn--ghost" type="button" id="rcCopy" disabled>Copy</button></div>
+      </div>
+
+      <!-- Notifications -->
+      <div class="card">
+        <div class="card__h"><div><h3>Security notifications</h3><p>Choose what we email you about.</p></div></div>
+        <div>
+          <div class="pref"><div><b>New device sign-in</b><span>When your account is used on a device we have not seen</span></div><button class="toggle" type="button" role="switch" data-pref="newdev" aria-label="New device sign-in"></button></div>
+          <div class="pref"><div><b>Password or 2FA changes</b><span>Always on while two-step sign-in is enabled</span></div><button class="toggle" type="button" role="switch" data-pref="changes" aria-label="Password or 2FA changes"></button></div>
+          <div class="pref"><div><b>API key created</b><span>When a key with trading or data access is issued</span></div><button class="toggle" type="button" role="switch" data-pref="api" aria-label="API key created"></button></div>
+        </div>
+      </div>
+
+      <!-- Sessions -->
+      <div class="card card--wide">
+        <div class="card__h"><div><h3>Where you are signed in</h3><p>End any session you do not recognise. That device will need your password again.</p></div><button class="btn btn--sm" type="button" id="endAll">Sign out other sessions</button></div>
+        <div id="sessions"></div>
+      </div>
+
+      <!-- Activity -->
+      <div class="card card--wide">
+        <div class="card__h"><div><h3>Recent security activity</h3><p>Sign-ins and changes on this account, newest first.</p></div></div>
+        <div style="overflow:auto"><table class="tbl" id="activity"><thead><tr><th>When</th><th>Event</th><th>Device</th><th>Location</th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DISCLOSURE -->
+  <section class="disc" id="disclosure" aria-labelledby="h-disc">
+    <div>
+      <h2 id="h-disc">Responsible disclosure</h2>
+      <p>If you find a vulnerability, we want to hear about it and we will not take legal action against good-faith research that follows these rules.</p>
+      <div class="callout"><p>Report to <b>security@kestrel.example</b> with steps to reproduce. We reply within two business days.</p></div>
+    </div>
+    <ol>
+      <li><b>Test only your own accounts.</b> Never access, change or delete another person's data.</li>
+      <li><b>Stop at proof.</b> Show the issue exists, then report it. No pivoting, persistence or data exfiltration.</li>
+      <li><b>No disruption.</b> Denial of service, spam and social engineering of staff are out of scope.</li>
+      <li><b>Give us time.</b> Keep details private until a fix ships. We will credit you, if you want, when it does.</li>
+    </ol>
+  </section>
+</main>
+
+<div data-k="foot"></div>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/site.js"></script>
+<script src="assets/js/totp.js"></script>
+<script>
+(function () {
+  'use strict';
+  var K = Kestrel, T = KTotp, $ = function (s) { return document.querySelector(s); };
+  var S = {
+    get: function (k, d) { try { var v = JSON.parse(localStorage.getItem('kestrel.sec.' + k)); return v == null ? d : v; } catch (e) { return d; } },
+    set: function (k, v) { localStorage.setItem('kestrel.sec.' + k, JSON.stringify(v)); }
+  };
+  var u = K.Auth.get();
+  if (u) $('#who').textContent = 'Signed in as ' + u.email + '. Settings are saved on this device in the demo build.';
+
+  function device() {
+    var ua = navigator.userAgent;
+    var b = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
+    var o = /iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'macOS' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : 'Unknown OS';
+    return b + ' on ' + o;
+  }
+  function log(ev) {
+    var a = S.get('log', []); a.unshift({ at: Date.now(), ev: ev, dev: device(), loc: 'This device' }); S.set('log', a.slice(0, 30)); renderLog(); score();
+  }
+
+  /* ---------------------------------------------------------- 2FA */
+  var pending = null;
+  function renderTfa() {
+    var on = S.get('tfa', null);
+    $('#tfaChip').textContent = on ? 'On' : 'Off'; $('#tfaChip').className = 'chip ' + (on ? 'chip--up' : '');
+    var body = $('#tfaBody');
+    if (on) {
+      body.innerHTML = '<p class="soft" style="margin:0">Enabled ' + new Date(on.at).toLocaleDateString() + '. You will be asked for a code when you sign in.</p><div class="row"><button class="btn" type="button" id="tfaOff">Turn off</button></div>';
+      $('#tfaOff').onclick = function () { S.set('tfa', null); localStorage.removeItem('kestrel.tfa'); log('Two-step sign-in turned off'); renderTfa(); K.toast('Two-step sign-in is off', 'Your account now relies on your password alone.', 'down'); };
+      return;
+    }
+    if (!pending) {
+      body.innerHTML = '<div class="row"><button class="btn btn--accent" type="button" id="tfaStart">Set up</button></div>';
+      $('#tfaStart').onclick = function () { pending = T.secret(20); renderTfa(); };
+      return;
+    }
+    body.innerHTML = '<ol class="steps"><li>Open an authenticator app and choose to add an account by entering a key.</li><li>Enter this key, time based:</li></ol>' +
+      '<div class="secret" aria-label="Setup key">' + pending.match(/.{1,4}/g).map(function (g) { return '<span>' + g + '</span>'; }).join('') + '</div>' +
+      '<div class="row"><button class="btn btn--sm btn--ghost" type="button" id="tfaCopy">Copy key</button><button class="btn btn--sm btn--ghost" type="button" id="tfaDemo">No app handy? Show the current code</button><span class="num soft" id="tfaDemoCode"></span></div>' +
+      '<div class="field"><label for="tfaCode">Then enter the 6-digit code it shows</label><div class="row"><input class="input num" id="tfaCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" style="width:160px;letter-spacing:0.2em;font-size:1.1rem"><button class="btn btn--accent" type="button" id="tfaVerify">Verify and turn on</button></div><span class="field__err" id="tfaErr"></span></div>';
+    $('#tfaCopy').onclick = function () { navigator.clipboard && navigator.clipboard.writeText(pending); K.toast('Key copied', 'Paste it into your authenticator app.'); };
+    $('#tfaDemo').onclick = function () { T.code(pending).then(function (c) { $('#tfaDemoCode').textContent = c; }); };
+    $('#tfaVerify').onclick = function () {
+      var c = $('#tfaCode').value.replace(/\D/g, '');
+      if (c.length !== 6) { $('#tfaErr').textContent = 'Enter all six digits.'; return; }
+      T.verify(pending, c).then(function (ok) {
+        if (!ok) { $('#tfaErr').textContent = 'That code did not match. Check the time on your phone and try the newest code.'; return; }
+        S.set('tfa', { at: Date.now() }); localStorage.setItem('kestrel.tfa', JSON.stringify(pending)); pending = null;
+        log('Two-step sign-in turned on'); renderTfa();
+        K.toast('Two-step sign-in is on', 'Save the recovery codes below in case you lose your phone.', 'up');
+        if (!S.get('codes', null)) genCodes();
+      });
+    };
+  }
+
+  /* ------------------------------------------------------ password */
+  $('#pwNew').addEventListener('input', function () { var s = T.strength(this.value); $('#pwMeter').setAttribute('data-s', s.score); $('#pwMeter span').textContent = s.label; });
+  document.querySelectorAll('[data-show]').forEach(function (b) { b.addEventListener('click', function () { var i = document.getElementById(b.getAttribute('data-show')); i.type = i.type === 'password' ? 'text' : 'password'; }); });
+  $('#pwForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var err = $('#pwErr'), cur = $('#pwCur').value, nw = $('#pwNew').value, cf = $('#pwConf').value;
+    [$('#pwCur'), $('#pwNew'), $('#pwConf')].forEach(function (i) { i.removeAttribute('aria-invalid'); });
+    if (!cur) { err.textContent = 'Enter your current password.'; $('#pwCur').setAttribute('aria-invalid', 'true'); return; }
+    if (nw.length < 12) { err.textContent = 'New password needs at least 12 characters.'; $('#pwNew').setAttribute('aria-invalid', 'true'); return; }
+    if (T.strength(nw).score < 3) { err.textContent = 'Too easy to guess. Add length or mix in words.'; $('#pwNew').setAttribute('aria-invalid', 'true'); return; }
+    if (nw !== cf) { err.textContent = 'The two new passwords do not match.'; $('#pwConf').setAttribute('aria-invalid', 'true'); return; }
+    err.textContent = ''; this.reset(); $('#pwMeter').setAttribute('data-s', 0); $('#pwMeter span').textContent = '';
+    S.set('pwAt', Date.now()); log('Password changed');
+    K.toast('Password updated', 'Other sessions will be asked to sign in again.', 'up');
+  });
+
+  /* ------------------------------------------------------ recovery */
+  function genCodes() { S.set('codes', { list: T.recovery(10), at: Date.now() }); log('Recovery codes generated'); renderCodes(); }
+  function renderCodes() {
+    var c = S.get('codes', null);
+    $('#rcChip').textContent = c ? '10 unused' : 'None'; $('#rcChip').className = 'chip ' + (c ? 'chip--up' : '');
+    $('#rcBody').innerHTML = c ? '<div class="codes" aria-label="Recovery codes">' + c.list.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div>' : '<p class="soft" style="margin:0">No codes yet.</p>';
+    $('#rcDl').disabled = $('#rcCopy').disabled = !c;
+  }
+  $('#rcGen').addEventListener('click', function () { var had = !!S.get('codes', null); genCodes(); K.toast('New recovery codes', had ? 'Your previous codes no longer work.' : 'Store them somewhere offline.', 'accent'); });
+  $('#rcDl').addEventListener('click', function () {
+    var c = S.get('codes', null); if (!c) return;
+    var txt = 'Kestrel recovery codes\nGenerated ' + new Date(c.at).toString() + '\nEach code can be used once.\n\n' + c.list.join('\n') + '\n';
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain' })); a.download = 'kestrel-recovery-codes.txt'; a.click();
+  });
+  $('#rcCopy').addEventListener('click', function () { var c = S.get('codes', null); if (c && navigator.clipboard) navigator.clipboard.writeText(c.list.join('\n')); K.toast('Codes copied', 'Store them somewhere offline.'); });
+
+  /* -------------------------------------------------------- prefs */
+  var prefs = S.get('prefs', { newdev: true, changes: true, api: false });
+  document.querySelectorAll('[data-pref]').forEach(function (t) {
+    var k = t.getAttribute('data-pref');
+    t.setAttribute('aria-checked', String(!!prefs[k]));
+    t.addEventListener('click', function () { prefs[k] = !prefs[k]; S.set('prefs', prefs); t.setAttribute('aria-checked', String(prefs[k])); score(); });
+  });
+
+  /* ----------------------------------------------------- sessions */
+  var ICON_D = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>';
+  var ICON_P = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>';
+  var sess = S.get('sessions', [{ id: 'p1', dev: 'Kestrel app on iPhone', loc: 'Last active 2 hours ago', phone: true }, { id: 'p2', dev: 'Firefox on Windows', loc: 'Last active 3 days ago' }]);
+  function renderSess() {
+    $('#sessions').innerHTML = '<div class="sess"><span class="ic">' + ICON_D + '</span><div><b>' + device() + '</b><span>This device · active now</span></div><span class="chip chip--up">Current</span></div>' +
+      sess.map(function (s) { return '<div class="sess"><span class="ic">' + (s.phone ? ICON_P : ICON_D) + '</span><div><b>' + s.dev + '</b><span>' + s.loc + '</span></div><button class="btn btn--sm" type="button" data-end="' + s.id + '">Sign out</button></div>'; }).join('');
+    $('#endAll').disabled = !sess.length;
+  }
+  $('#sessions').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-end]'); if (!b) return;
+    var s = sess.find(function (x) { return x.id === b.getAttribute('data-end'); });
+    sess = sess.filter(function (x) { return x !== s; }); S.set('sessions', sess); renderSess(); log('Signed out ' + s.dev);
+    K.toast('Session ended', s.dev + ' has been signed out.', 'up');
+  });
+  $('#endAll').addEventListener('click', function () { if (!sess.length) return; sess = []; S.set('sessions', sess); renderSess(); log('Signed out all other sessions'); K.toast('Other sessions ended', 'Only this device is signed in now.', 'up'); });
+
+  /* ------------------------------------------------------ activity */
+  function renderLog() {
+    var a = S.get('log', []);
+    var seed = [{ at: Date.now() - 2 * 3600e3, ev: 'Signed in', dev: 'Kestrel app on iPhone', loc: 'Same city as usual' }, { at: Date.now() - 3 * 86400e3, ev: 'Signed in', dev: 'Firefox on Windows', loc: 'Same city as usual' }];
+    $('#activity tbody').innerHTML = a.concat(seed).map(function (r) { return '<tr style="cursor:default"><td class="num">' + new Date(r.at).toLocaleString() + '</td><td>' + r.ev + '</td><td class="soft">' + r.dev + '</td><td class="soft">' + r.loc + '</td></tr>'; }).join('');
+  }
+
+  /* --------------------------------------------------------- score */
+  function score() {
+    var tfa = !!S.get('tfa', null), codes = !!S.get('codes', null), pw = !!S.get('pwAt', null), nd = prefs.newdev;
+    var v = 40 + (tfa ? 30 : 0) + (codes ? 12 : 0) + (pw ? 8 : 0) + (nd ? 10 : 0);
+    var r = $('#ring'); r.style.setProperty('--v', v); r.setAttribute('data-v', v); r.style.setProperty('--c', v >= 85 ? 'var(--k-up)' : v >= 60 ? '#ffb547' : 'var(--k-down)');
+    $('#scoreLbl').textContent = v >= 85 ? 'Strong' : v >= 60 ? 'Good' : 'Needs attention';
+    $('#scoreTip').textContent = !tfa ? 'Turn on two-step sign-in' : !codes ? 'Save your recovery codes' : !nd ? 'Turn on new device alerts' : 'Nothing left to do';
+  }
+
+  renderTfa(); renderCodes(); renderSess(); renderLog(); score();
+})();
+</script>
+</body>
+</html>
