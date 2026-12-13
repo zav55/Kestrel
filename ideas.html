@@ -116,7 +116,7 @@
       return '<article class="idea' + (i.wide && filt === 'All' ? ' idea--wide' : '') + '">' +
         '<div class="idea__chart" data-open="' + i.sym + '" data-tf="' + i.tf + '" title="Open ' + i.sym + ' chart"><div class="idea__sym"><span class="chip" style="background:rgba(12,15,20,0.85);color:var(--sc-ink)">' + i.sym + ' · ' + i.tf + '</span>' + dirChip + '</div><div data-c="' + k + '"></div></div>' +
         '<div class="idea__body"><h3>' + K.esc(i.title) + '</h3><p>' + K.esc(i.text) + '</p>' +
-        '<div class="idea__meta"><span class="who"><span class="av" style="background:' + col + '">' + i.who.slice(0, 2).toUpperCase() + '</span>' + K.esc(i.who) + '</span><span>' + (i.t === 0 ? 'just now' : i.t + 'h ago') + '</span><span class="grow"></span>' +
+        '<div class="idea__meta"><span class="who"><span class="av" style="background:' + col + '">' + K.esc(i.who.slice(0, 2).toUpperCase()) + '</span>' + K.esc(i.who) + '</span><span>' + (i.t === 0 ? 'just now' : i.t + 'h ago') + '</span><span class="grow"></span>' +
         '<button class="like" type="button" data-like="' + id + '" aria-pressed="' + liked + '" aria-label="Like"><svg viewBox="0 0 24 24" fill="' + (liked ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="2"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><span class="num">' + n + '</span></button></div></div></article>';
     }).join('') : '<p class="soft">No ideas in this filter yet.</p>';
     all.forEach(function (i, k) { charts.push(mini(document.querySelector('[data-c="' + k + '"]'), i)); });
