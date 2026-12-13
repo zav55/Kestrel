@@ -256,7 +256,7 @@
   function genCodes() { S.set('codes', { list: T.recovery(10), at: Date.now() }); log('Recovery codes generated'); renderCodes(); }
   function renderCodes() {
     var c = S.get('codes', null);
-    $('#rcChip').textContent = c ? '10 unused' : 'None'; $('#rcChip').className = 'chip ' + (c ? 'chip--up' : '');
+    $('#rcChip').textContent = c ? c.list.length + ' unused' : 'None'; $('#rcChip').className = 'chip ' + (c ? 'chip--up' : '');
     $('#rcBody').innerHTML = c ? '<div class="codes" aria-label="Recovery codes">' + c.list.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div>' : '<p class="soft" style="margin:0">No codes yet.</p>';
     $('#rcDl').disabled = $('#rcCopy').disabled = !c;
   }
